@@ -1,0 +1,215 @@
+/* Shared timing for direct controls, small surfaces, and workspace changes. */
+:root {
+  --motion-quick: 205ms;
+  --motion-surface: 345ms;
+  --motion-panel: 465ms;
+  --motion-sidebar: 300ms;
+  --motion-tier-open: 220ms;
+  --motion-tier-close: 145ms;
+  --motion-tier-settle: 195ms;
+  --motion-control-glide: cubic-bezier(.2, .72, .28, 1);
+  --motion-standard: cubic-bezier(.24, 0, .34, 1);
+  --motion-in: cubic-bezier(.2, .5, .35, 1);
+  --motion-out: cubic-bezier(.3, 0, .75, .48);
+  --ease: var(--motion-standard);
+}
+
+:is(.new, .history-btn, .history-rename, .sidebar-toggle, .tabs button,
+    .quick button, .tool, .send, .accent, .compare-control, .compare-tabs button,
+    .compact button, .tier-stops button, .text-button, .core, .reply-actions button,
+    .outline, .pair-card, .compare-result, #exit-browser, .window-controls button) {
+  transition: background-color var(--motion-quick) var(--motion-standard),
+    border-color var(--motion-quick) var(--motion-standard),
+    color var(--motion-quick) var(--motion-standard),
+    box-shadow var(--motion-quick) var(--motion-standard),
+    opacity var(--motion-quick) var(--motion-standard);
+}
+
+:is(.quick button, .send):hover:not(:disabled) { transform: none; }
+:is(.new, .quick button, .tool, .send, .accent, .core, .reply-actions button, .outline):active:not(:disabled) {
+  transform: none;
+  filter: brightness(.96);
+}
+
+.shell { transition: grid-template-columns var(--motion-sidebar) var(--motion-standard); }
+.shell .sidebar { transition: opacity var(--motion-quick) var(--motion-in); }
+.shell.history-collapsed .sidebar { visibility: visible; opacity: 0; pointer-events: none; }
+
+.strength { --notch-pad: 15px; }
+/* Reserve the note height so the rail never moves under a drag when labels wrap. */
+#tier-note { line-height: 1.3; min-block-size: 3.9em; }
+.slider { margin-inline: var(--notch-pad); }
+.slider-rail {
+  inset-block-start: 10px; height: 9px; isolation: isolate;
+  background: transparent;
+}
+.slider-rail::before {
+  content: ''; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--notch-pad));
+  background: #e9d9c8; border-radius: 999px; pointer-events: none;
+}
+.slider-fill {
+  position: absolute; inset-block: 0; left: calc(-1 * var(--notch-pad));
+  width: calc(var(--phase) + var(--notch-pad) + 3px);
+  background: #d29a82;
+  transition: width var(--motion-tier-settle) var(--motion-control-glide);
+}
+.slider-knob, .slider:active .slider-knob {
+  width: 19px; height: 15px; box-sizing: border-box; border-radius: 999px;
+  transition: left var(--motion-tier-settle) var(--motion-control-glide), width 130ms var(--motion-standard);
+}
+.slider.dragging-strength .slider-knob { width: 25px; }
+.slider:has(#tier-range:focus-visible) .slider-knob { outline: 2px solid var(--caramel); outline-offset: 2px; }
+.slider.dragging-strength :is(.slider-fill, .slider-knob) { transition-duration: 125ms; }
+.tier-ticks {
+  position: absolute; inset: 0;
+  pointer-events: none; color: #9b725c;
+}
+.tier-ticks i {
+  position: absolute; top: 50%; width: 3px; height: 3px; border-radius: 50%;
+  background: currentColor; opacity: .65; transform: translate(-50%, -50%);
+}
+.tier-ticks i:nth-child(1) { left: 0; }
+.tier-ticks i:nth-child(2) { left: 33.3333%; }
+.tier-ticks i:nth-child(3) { left: 66.6667%; }
+.tier-ticks i:nth-child(4) { left: 100%; }
+.tier-ticks i.current { color: #8e4f39; opacity: 1; }
+#tier-range { touch-action: none; }
+/* Hidden copies set both controls' natural maximum width;
+   the visible labels can change without moving the CPU button or wrapping the row. */
+.stable-tool-label { display: inline-grid; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stable-tool-label > span { grid-area: 1 / 1; }
+.stable-tool-label > [aria-hidden="true"] { visibility: hidden; pointer-events: none; }
+#load .switch { flex: none;
+
+  isolation: isolate; overflow: hidden; background: #decbb5; box-shadow: inset 0 0 0 1px #cbb59e;
+}
+#load[aria-pressed=true] .switch {
+  background: #decbb5; box-shadow: inset 0 0 0 1px #cbb59e;
+}
+#load .switch::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; background: #bd765e; 
+  /* A single ink bloom within the track; fixed origin makes rapid reversal continuous. */
+  clip-path: circle(0 at 7px 50%); transition: clip-path 225ms var(--motion-control-glide);
+}
+#load[aria-pressed=true] .switch::before {
+  clip-path: circle(22px at 7px 50%); box-shadow: inset 0 0 0 1px #a75842;
+}
+/* The thumb grows into the track from either endpoint, without scaling its round ends. */
+#load .switch i {
+  z-index: 1; width: 10px; left: 2px; transform: none; border-radius: 999px;
+  transition: left 175ms var(--motion-control-glide), width 110ms var(--motion-standard);
+}
+#load[aria-pressed=true] .switch i { transform: none; left: 13px; }
+#load:active:not(:disabled) .switch i { width: 12px; }
+#load[aria-pressed=true]:active:not(:disabled) .switch i { left: 11px; }
+
+.tier-stops button {
+  transition: color var(--motion-quick) var(--motion-standard), translate 150ms var(--motion-control-glide);
+}
+.tier-stops button.active { translate: 0 -2px; }
+@media (prefers-reduced-motion: reduce) {
+  #load:active:not(:disabled) .switch i { width: 10px; }
+  #load[aria-pressed=true]:active:not(:disabled) .switch i { left: 13px; }
+  .slider.dragging-strength .slider-knob { width: 19px; }
+  .tier-stops button.active { translate: none; }
+}
+@media (forced-colors: active) {
+  .tier-stops button.active { outline: 1px solid Highlight; }
+  #load .switch { outline: 1px solid ButtonText; }
+  #load .switch i { background: ButtonText; }
+}
+.progressline span { transition: width var(--motion-panel) var(--motion-standard); }
+
+@keyframes lia-enter {
+  from { opacity: .58; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+#run-view:not([hidden]) .transcript,
+#browser-view:not([hidden]) > .comparison,
+.exchange-enter,
+.zoom-confirm:not([hidden]) {
+  animation: lia-enter var(--motion-surface) var(--motion-in);
+}
+
+.popover { animation: lia-enter var(--motion-surface) var(--motion-in); }
+#tier-menu .strength { animation-duration: var(--motion-tier-open); }
+@supports selector(details::details-content) {
+  details::details-content { transition: content-visibility var(--motion-quick) allow-discrete; }
+  details .popover {
+    animation: none;
+    opacity: 0;
+    translate: 0 4px;
+    transition: opacity var(--motion-quick) var(--motion-out), translate var(--motion-quick) var(--motion-out);
+    pointer-events: none;
+  }
+  details[open] > .popover {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: var(--motion-surface);
+    transition-timing-function: var(--motion-in);
+    pointer-events: auto;
+  }
+  #tier-menu::details-content { transition-duration: var(--motion-tier-close); }
+  #tier-menu > .strength { translate: none; transition-duration: var(--motion-tier-close); }
+  #tier-menu[open] > .strength { transition-duration: var(--motion-tier-open); }
+}
+
+dialog {
+  opacity: 0;
+  translate: 0 6px;
+  transition: opacity var(--motion-quick) var(--motion-out), translate var(--motion-quick) var(--motion-out),
+    overlay var(--motion-quick) allow-discrete, display var(--motion-quick) allow-discrete;
+}
+dialog[open] {
+  opacity: 1;
+  translate: 0 0;
+  transition-duration: var(--motion-surface);
+  transition-timing-function: var(--motion-in);
+}
+dialog::backdrop {
+  background-color: transparent;
+  transition: background-color var(--motion-quick) var(--motion-out),
+    overlay var(--motion-quick) allow-discrete, display var(--motion-quick) allow-discrete;
+}
+dialog[open]::backdrop {
+  background-color: #46392c47;
+  transition-duration: var(--motion-surface);
+  transition-timing-function: var(--motion-in);
+}
+@starting-style {
+  dialog[open] { opacity: 0; translate: 0 6px; }
+  dialog[open]::backdrop { background-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressline.indeterminate span { width: 100%; opacity: .4; transform: none; }
+}
+
+.tabs { position: relative; isolation: isolate; }
+.tabs.has-tab-indicator button[aria-selected=true] { background: transparent; box-shadow: none; }
+.tab-indicator {
+  position: absolute; inset: 0 auto auto 0; z-index: -1; pointer-events: none;
+  border-radius: 9px; background: var(--paper); box-shadow: 0 1px 4px #66523825;
+}
+.tab-indicator.motion-ready {
+  transition: transform 230ms var(--motion-standard), width 230ms var(--motion-standard);
+}
+.motion-signal {
+  display: inline-flex; align-items: center; gap: 2px; height: 12px; color: currentColor;
+}
+.motion-signal i {
+  display: block; width: 2px; height: 9px; border-radius: 2px; background: currentColor;
+  animation: lia-scan 850ms var(--motion-standard) infinite alternate;
+}
+.motion-signal i:nth-child(2) { animation-delay: -130ms; }
+.motion-signal i:nth-child(3) { animation-delay: -260ms; }
+.motion-signal i:nth-child(4) { animation-delay: -390ms; }
+@keyframes lia-scan {
+  0%, 25% { transform: scaleY(.35); opacity: .55; }
+  75%, 100% { transform: scaleY(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-signal i { transform: none; }
+  .motion-signal i:nth-child(1), .motion-signal i:nth-child(4) { height: 5px; }
+}

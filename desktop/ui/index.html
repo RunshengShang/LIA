@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIA</title>
+<link rel="icon" href="assets/lia.ico">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="light.css">
+<link rel="stylesheet" href="comparison.css">
+<link rel="stylesheet" href="motion.css">
+<link rel="stylesheet" href="utilities.css">
+<link rel="stylesheet" href="polish.css">
+<link rel="stylesheet" href="i18n-layout.css">
+</head>
+<body>
+<div id="window-controls" class="window-controls" role="group" data-i18n-aria-label="ui.windowControls" hidden>
+  <button id="window-minimize" type="button" data-i18n-aria-label="ui.minimize" data-window-action="minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8"/></svg></button>
+  <button id="window-maximize" type="button" data-i18n-aria-label="ui.maximize" data-window-action="maximize"><span class="maximize-symbol" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1"/></svg></span><span class="restore-symbol" aria-hidden="true" hidden><svg viewBox="0 0 16 16"><path d="M6 5V3h7v7h-2"/><rect x="3" y="6" width="8" height="7" rx="1"/></svg></span></button>
+  <button id="window-close" type="button" data-i18n-aria-label="ui.close" data-window-action="close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7"/></svg></button>
+</div>
+<div class="shell">
+<aside class="sidebar" id="history-sidebar">
+  <div class="sidebar-header" id="history-header">
+    <div class="brand"><img class="brand-logo" src="assets/lia.svg" alt="LIA" width="88" height="36"></div>
+    <button id="toggle-history" class="sidebar-toggle" type="button" aria-controls="history-sidebar" aria-expanded="true" data-i18n-aria-label="ui.collapseTaskHistory" data-i18n-title="ui.collapseTaskHistory"><span class="ico" data-icon="sidebar"></span></button>
+  </div>
+  <button id="new" class="new" aria-keyshortcuts="Control+N" data-i18n-aria-label="ui.newAlignment"><span class="ico" data-icon="plus"></span><!--i18n:ui.newAlignment--><kbd>Ctrl N</kbd></button>
+  <div class="side-heading" data-i18n="ui.taskHistory"></div>
+  <input id="history-filter" class="history-filter" type="search" data-i18n-placeholder="ui.filterTaskHistory" data-i18n-aria-label="ui.filterTaskHistory" hidden>
+  <nav id="history" data-i18n-aria-label="ui.taskHistory" data-i18n-data-empty="tasks.emptyHistory"></nav>
+  <div id="sidebar-settings" class="sidebar-settings">
+    <button id="open-settings" class="settings-button" type="button" aria-haspopup="dialog" data-i18n-aria-label="ui.settings" data-i18n-title="ui.settings"><span class="ico" data-icon="settings"></span><span data-i18n="ui.settings"></span></button>
+  </div>
+</aside>
+<div id="collapsed-settings" class="collapsed-settings" hidden></div>
+<main class="workspace">
+<header class="topbar" id="workspace-header">
+  <div class="tabs" role="tablist" data-flow-i18n data-i18n-aria-label="ui.workspace">
+    <button id="run-tab" role="tab" aria-controls="run-view" aria-selected="true"><span class="ico" data-icon="terminal"></span><!--i18n:ui.tasks--></button>
+    <button id="view-tab" role="tab" aria-controls="browser-view" aria-selected="false" tabindex="-1"><span class="ico" data-icon="track"></span><!--i18n:ui.genomeBrowser--></button>
+    <button id="utilities-tab" role="tab" aria-controls="utilities-view" aria-selected="false" tabindex="-1"><span class="ico" data-icon="tools"></span><!--i18n:ui.utilities--></button>
+  </div>
+  <div class="window-drag-area" aria-hidden="true"></div>
+</header>
+<section id="run-view" role="tabpanel" aria-labelledby="run-tab">
+  <div id="transcript" class="transcript">
+    <div class="welcome" id="welcome">
+      <div class="welcome-brand">
+      <img class="welcome-mark" src="assets/lia-mark.svg" alt="" width="231" height="230">
+      <img class="welcome-logo" src="assets/lia.svg" alt="LIA" width="204" height="84">
+      </div>
+      <h1 data-i18n="ui.compareGenomes"></h1>
+      <p data-i18n="ui.addFastaFilesToStartWithThree"></p>
+      <div class="quick">
+        <button data-quick="query"><span class="quick-ico ico" data-icon="file"></span><span><b data-i18n="ui.querySequence"></b><small>Query FASTA</small></span><span class="arrow ico" data-icon="plus"></span></button>
+        <button data-quick="target"><span class="quick-ico ico" data-icon="file"></span><span><b data-i18n="ui.targetSequence"></b><small>Target FASTA</small></span><span class="arrow ico" data-icon="plus"></span></button>
+      </div>
+    </div>
+    <div id="messages" class="messages" aria-live="polite"></div>
+  </div>
+  <div class="composer-wrap">
+    <div id="composer" class="composer">
+      <div class="composer-context" id="composer-context" hidden>
+        <button class="text-button" id="return-batch" type="button" hidden data-i18n="ui.backToBatchQueue"></button>
+        <button class="text-button" id="task-server-status" type="button" hidden></button>
+      </div>
+      <div id="files" class="files" data-i18n-aria-label="ui.attachedFiles"></div>
+      <div class="composer-attachment-actions" data-flow-i18n>
+        <button id="add-attachments" class="attachment-add" type="button"><span class="ico" data-icon="plus"></span><span data-i18n="ui.addFasta"></span></button>
+        <button id="swap-files" class="attachment-swap" type="button" data-i18n-title="ui.swapTheQueryAndTargetSequences" hidden><span class="ico" data-icon="convert"></span><span data-i18n="ui.swapQueryTarget"></span></button>
+      </div>
+      <div class="composer-placeholder" id="composer-label" data-i18n="ui.preparingTheNextAlignment"></div>
+      <div class="tools" data-flow-i18n>
+        <details id="attach-menu" class="pop"><summary class="tool square" data-i18n-title="ui.addFiles" data-i18n-aria-label="ui.addFiles"><span class="ico" data-icon="plus"></span></summary>
+          <div class="popover compact"><button data-file="fasta" data-i18n="ui.addFastaFiles"></button><button data-file="query" data-i18n="ui.addQueryFasta"></button><button data-file="target" data-i18n="ui.addTargetFasta"></button><button data-file="raw" data-i18n="ui.addRawAlignmentFolder"></button><button id="add-raw-maf" data-file="raw-maf" type="button" data-i18n="ui.importRawMaf"></button><hr><button id="remote-attachments" data-i18n="ui.addServerFasta"></button><button id="task-fasta-tool" data-i18n="ui.fastaTools"></button></div>
+        </details>
+        <details id="task-menu" class="pop"><summary class="tool"><span class="ico" data-icon="workflow"></span><span id="task-label" data-i18n="ui.sequenceAlignment"></span><span class="ico small" data-icon="chevron"></span></summary>
+          <div class="popover compact"><button data-operation="align" data-i18n="ui.sequenceAlignment"></button><button data-operation="normalize" data-i18n="ui.normalize"></button><hr><button id="task-batch" data-i18n="ui.batchAlignAFolder"></button><button id="task-queue" hidden data-i18n="ui.viewBatchQueue"></button><button id="task-output-options" type="button" data-i18n="settings.outputOptions"></button><button id="export-command" disabled data-i18n="ui.exportCommandLine"></button></div>
+        </details>
+        <details class="pop engine-menu" id="engine-menu"><summary class="tool model-tool" id="engine-state"><span id="engine-name" data-i18n="ui.detectingAligner"></span><span class="ico small" data-icon="chevron"></span></summary>
+<div class="popover compact"><div id="engine-options"></div><hr><button id="engine-import" data-i18n="ui.loadAligner"></button></div></details>
+        <span id="remote-engine-state" class="tool model-tool" hidden data-i18n="ui.r261S9Server"></span>
+        <span id="series-params" class="tool model-tool" hidden></span>
+        <details id="tier-menu" class="pop"><summary class="tool"><span class="ico" data-icon="levels"></span><span id="tier-label">High</span><span class="ico small" data-icon="chevron"></span></summary>
+          <div class="popover strength"><div class="strength-top"><b data-i18n="ui.searchSensitivity"></b><span id="tier-badge">High</span></div><div class="slider"><div class="slider-rail"><div class="slider-fill"></div><span class="tier-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i hidden></i></span><span class="slider-knob"></span></div><div id="tier-range" tabindex="0" role="slider" data-i18n-aria-label="ui.searchSensitivity" aria-valuemin="0" aria-valuemax="3" aria-valuenow="2"></div></div>
+          <div class="tier-stops"><button data-tier="Lite">Lite</button><button data-tier="Medium">Medium</button><button data-tier="High">High</button><button data-tier="Max">Max</button><button data-tier="Auto" hidden data-i18n="ui.auto"></button></div><p id="tier-note"></p></div>
+        </details>
+        <button id="load" class="tool" type="button" aria-pressed="false" data-i18n-title="ui.switchBetweenPreloadAndLow"><span class="switch"><i></i></span><span class="stable-tool-label"><span id="load-label">Preload</span><span aria-hidden="true">Preload</span></span></button>
+        <span id="projection-engine-fixed" class="tool" role="status" hidden></span>
+        <details id="downstream-profile-menu" class="pop" hidden><summary class="tool"><span id="downstream-profile-value">Auto</span><span class="ico small" data-icon="chevron"></span></summary>
+          <div class="popover compact"><label class="utility-field"><span id="downstream-profile-title">Downstream profile</span><select id="downstream-profile"><option value="auto">Auto</option><option>Lite</option><option>Medium</option><option>High</option><option>Max</option></select></label></div></details>
+        <details id="projection-engine-menu" class="pop projection-engine-menu" hidden><summary class="tool"><span id="projection-engine-label">LIA</span><span class="ico small" data-icon="chevron"></span></summary>
+          <div class="popover compact"><div id="projection-engine-options"></div><button id="import-projection-engine" type="button" hidden></button><p id="projection-engine-note" class="fine"></p></div>
+        </details>
+        <details id="ucsc-options-menu" class="pop" hidden>
+          <summary class="tool"><span id="ucsc-parameters-label"></span><span class="ico small" data-icon="chevron"></span></summary>
+          <div class="popover ucsc-options" aria-labelledby="ucsc-parameters-label">
+            <label><span>linearGap</span><select id="ucsc-linear-gap" required><option value=""></option><option value="medium">medium</option><option value="loose">loose</option></select></label>
+            <label><span>Chain minScore</span><input id="ucsc-chain-min-score" type="number" min="0" max="2147483647" step="1" required inputmode="numeric"></label>
+            <label><span>Net minScore</span><input id="ucsc-net-min-score" type="number" min="0" max="2147483647" step="1" required inputmode="numeric"></label>
+            <label><span>Net minSpace</span><input id="ucsc-net-min-space" type="number" min="1" max="2147483647" step="1" required inputmode="numeric"></label>
+          </div>
+        </details>
+        <details id="projection-menu" class="pop" hidden><summary class="tool"><span id="projection-label" data-i18n="ui.oneToOne"></span><span class="ico small" data-icon="chevron"></span></summary>
+          <div class="popover compact"><button data-projection="one-to-one" data-i18n="ui.oneToOne"></button><button data-projection="query-to-many" data-i18n="ui.queryToMultipleTargets"></button><button data-projection="target-to-many" data-i18n="ui.targetToMultipleQueries"></button></div>
+        </details>
+        <details id="core-menu" class="pop"><summary class="tool"><span class="ico" data-icon="cpu"></span><span class="stable-tool-label"><span id="cpu-label" data-i18n="ui.cores"></span><span id="cpu-label-reserve" aria-hidden="true"></span></span><span class="ico small" data-icon="chevron"></span></summary>
+          <div class="popover core-pop"><div class="pop-head"><b data-i18n="ui.cpuCores"></b><button id="refresh" class="text-button" data-i18n="ui.refresh"></button></div>
+          <div class="task-compute"><label for="task-destination" data-i18n="ui.runOn"></label><select id="task-destination"><option value="local" data-i18n="ui.local"></option><option value="server" disabled data-i18n="ui.serverDisconnected"></option></select><button id="task-connect" class="text-button" data-i18n="ui.connectToServer"></button></div>
+          <div id="cpu-meta" class="fine" data-i18n="ui.detectingAvailableCores"></div>
+          <div id="cores" class="cores" data-i18n-aria-label="ui.cpuCores"></div><div id="task-server-cpus" class="utility-cpus" data-i18n-aria-label="ui.serverLogicalCpus" hidden></div>
+          <div class="core-footer"><span id="core-hint" data-i18n="ui.clickToCycleThrough01Or"></span><button id="recommended" class="text-button" data-i18n="ui.useRecommended"></button></div></div>
+        </details>
+        <button id="send" class="send" data-i18n-aria-label="ui.submitTask" data-i18n-title="ui.submitTaskCtrlEnter" disabled><span class="ico" data-icon="up"></span></button>
+      </div>
+    </div>
+    <div id="notice" role="status"></div>
+  </div>
+</section>
+<section id="browser-view" role="tabpanel" aria-labelledby="view-tab" hidden>
+ <div class="browser-space-switch" role="group" data-i18n-aria-label="ui.genomeBrowserMode"><button id="comparison-space" type="button" aria-pressed="true" data-i18n="ui.compareAssemblies"></button><button id="genome-space" type="button" aria-pressed="false" data-i18n="ui.browseOneAssembly"></button></div>
+ <div class="comparison" id="comparison-workspace" data-flow-i18n>
+  <header class="compare-heading"><div><div class="compare-title"><h1 data-i18n="ui.wholeGenomeComparison"></h1><button id="exit-browser" type="button" data-i18n-aria-label="ui.exitBrowserAndReturnToTasks" data-i18n-title="ui.backToTasks" data-i18n="ui.exit"></button></div><div class="comparison-source-line"><p id="comparison-source" data-i18n="ui.openAnAlignmentToCompareTwoAssemblies"></p><button id="visit-run" hidden data-i18n="ui.viewRun"></button><button id="visit-batch" hidden data-i18n="ui.backToBatchQueue2"></button></div></div>
+   <div class="compare-actions"><button id="existing-comparison" class="compare-control"><!--i18n:ui.chooseExistingResult--><span class="ico small" data-icon="chevron" aria-hidden="true"></span></button>
+   <button id="load-raw-comparison" class="compare-control" data-i18n="ui.importRawDirectory"></button><button id="load-track" class="accent"><span class="ico" data-icon="plus"></span><!--i18n:ui.importAlignment--></button></div>
+  </header>
+  <div id="comparison-progress" class="compare-progress" hidden><div class="progressline indeterminate"><span></span></div><span id="comparison-progress-text" role="status"></span><button id="cancel-comparison" class="compare-control" data-i18n="ui.cancel"></button></div>
+  <div id="browser-notice" role="status"></div>
+  <div id="track-empty" class="compare-empty"><div class="compare-empty-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+   <h2 data-i18n="ui.exploreAlignmentsAcrossAssemblies"></h2><p data-i18n="ui.openAnExistingAlignmentOrNormalizedResult"></p>
+   <button id="demo" class="outline" data-i18n="ui.viewDemoAssemblies"></button>
+  </div>
+  <div id="track-data" hidden>
+   <div id="assembly-summary" class="assembly-summary"></div>
+   <div class="compare-tabs-line">
+    <nav class="compare-tabs" data-i18n-aria-label="ui.comparisonViews">
+     <button data-compare-mode="atlas" aria-pressed="true" data-i18n="ui.genomeDotPlot"></button>
+     <button data-compare-mode="links" aria-pressed="false" data-i18n="ui.chromosomeLinks"></button>
+     <button data-compare-mode="pair" aria-pressed="false" data-i18n="ui.chromosomeDotPlot"></button>
+     <button data-compare-mode="tracks" aria-pressed="false" data-i18n="ui.regionTracks"></button>
+     <button data-compare-mode="identity" aria-pressed="false" data-i18n="ui.localSimilarity"></button>
+    </nav>
+    <div class="compare-actions"><button id="comparison-statistics" class="compare-control" data-i18n="ui.alignmentStatistics"></button><button id="export-view" class="compare-control" data-i18n="ui.exportFigure"></button></div>
+   </div>
+   <div class="compare-grid">
+    <div class="compare-figure">
+     <div class="region-tools">
+      <div id="whole-controls"><span class="compare-label" data-i18n="ui.overview"></span><button id="overview" class="compare-control" data-i18n="ui.resetView"></button></div>
+      <div id="pair-controls" hidden>
+       <label><!--i18n:ui.querySequence--><select id="compare-q" data-i18n-aria-label="ui.querySequence"></select><input id="search-q" class="sequence-search" data-i18n-placeholder="ui.filter" data-i18n-aria-label="ui.filterQuerySequences" hidden></label><label><!--i18n:ui.targetSequence--><select id="compare-t" data-i18n-aria-label="ui.targetSequence"></select><input id="search-t" class="sequence-search" data-i18n-placeholder="ui.filter" data-i18n-aria-label="ui.filterTargetSequences" hidden></label>
+       <div class="compare-step"><button id="previous" data-i18n-title="ui.panLeft" data-i18n-aria-label="ui.panLeft">←</button><button id="next" data-i18n-title="ui.panRight" data-i18n-aria-label="ui.panRight">→</button><button id="out" data-i18n-title="ui.zoomOut" data-i18n-aria-label="ui.zoomOut">−</button><button id="in" data-i18n-title="ui.zoomIn" data-i18n-aria-label="ui.zoomIn">+</button><button id="full-pair" data-i18n="ui.fullLength"></button></div>
+      </div>
+      <details id="plot-settings" class="plot-settings">
+       <summary class="compare-control"><!--i18n:ui.plotSettings--><span class="ico small" data-icon="chevron" aria-hidden="true"></span></summary>
+       <div class="compare-filters plot-settings-panel">
+        <div id="identity-settings" class="plot-settings-group" hidden>
+         <label class="filter-label"><!--i18n:ui.slidingWindow--><select id="identity-window"><option value="20">20 bp</option><option value="50">50 bp</option><option value="100" selected>100 bp</option><option value="200">200 bp</option><option value="500">500 bp</option><option value="1000">1 kb</option></select></label>
+         <label class="filter-label"><!--i18n:ui.highlightThreshold--><select id="identity-threshold"><option value="50">50%</option><option value="60">60%</option><option value="70" selected>70%</option><option value="80">80%</option><option value="90">90%</option><option value="95">95%</option><option value="99">99%</option></select></label>
+         <fieldset id="identity-axis" class="identity-axis-choice"><legend data-i18n="ui.yAxisMinimum"></legend>
+          <label><input name="identity-floor" type="radio" value="0"><span>0%</span></label>
+          <label><input name="identity-floor" type="radio" value="50" checked><span>50%</span></label>
+          <label><input name="identity-floor" type="radio" value="75"><span>75%</span></label>
+          <label><input name="identity-floor" type="radio" value="90"><span>90%</span></label>
+         </fieldset>
+         <label><input id="identity-fill" type="checkbox" checked><!--i18n:ui.shadeConservedRegions--></label>
+         <label><input id="identity-guide" type="checkbox" checked><!--i18n:ui.thresholdGuide--></label>
+        </div>
+        <label id="density-switch" data-i18n-title="ui.showBinnedDensityBackground"><input id="show-density" type="checkbox" checked><!--i18n:ui.densityBackground--></label><label id="density-control" data-i18n-title="ui.backgroundOpacity"><!--i18n:ui.densityOpacity--><input id="density-opacity" type="range" min="0" max="100" value="80" data-i18n-aria-label="ui.densityBackgroundOpacity"></label><div class="length-filter" id="comparison-length-filter"><label><input id="length-enabled" type="checkbox"><!--i18n:ui.filterByLength--></label><label><select id="plot-length" data-i18n-aria-label="ui.minimumAlignedLength">
+      <option value="1000">1 kb</option><option value="2000">2 kb</option><option value="5000">5 kb</option><option value="8000">8 kb</option><option value="9000">9 kb</option><option value="10000" selected>10 kb</option><option value="11000">11 kb</option><option value="12000">12 kb</option><option value="20000">20 kb</option><option value="100000">100 kb</option><option value="1000000">1 Mb</option>
+      <option value="custom" data-i18n="ui.customLength"></option>
+       </select></label><label id="custom-chain-length" hidden><input id="chain-min-bp" type="number" min="1" max="9007199254740991" step="1" value="10000" required inputmode="numeric" data-i18n-aria-label="ui.minimumAlignedLength"><span>bp</span></label></div><label class="filter-label"><!--i18n:ui.strand--><select id="plot-strand" data-i18n-aria-label="ui.strand"><option value="0" data-i18n="ui.bothStrands"></option><option value="1" data-i18n="ui.forward"></option><option value="-1" data-i18n="ui.reverse"></option></select></label><label class="filter-label" id="plot-palette-control"><!--i18n:ui.palette--><select id="plot-palette" data-i18n-aria-label="ui.comparisonPlotPalette"><option value="standard" data-i18n="ui.standard"></option><option value="contrast" data-i18n="ui.highContrast"></option><option value="blue" data-i18n="ui.blueOnWhite"></option><option value="accessible" data-i18n="ui.colorVisionFriendly"></option></select></label>
+       </div>
+      </details>
+     </div>
+     <p id="identity-description" class="identity-description" data-i18n-title="ui.aWindowIsPlottedWhenAtLeast" hidden></p>
+     <form id="position-form" class="position-form" hidden><label><!--i18n:ui.queryCoordinates--><input id="position" placeholder="chr:start-end"></label><label><!--i18n:ui.targetCoordinates--><input id="target-position" placeholder="chr:start-end"></label><button class="compare-control" data-i18n="ui.go"></button></form>
+     <div class="chart-wrap">
+      <canvas id="track-canvas" tabindex="0" data-i18n-aria-label="ui.wholeGenomeComparisonPlotDragToSelect"></canvas>
+      <div id="selection-outline" class="selection-outline" hidden></div>
+      <div id="zoom-confirm" class="zoom-confirm" hidden role="dialog" data-i18n-aria-label="ui.zoomToSelection"><b data-i18n="ui.zoomToTheSelectedRegion"></b><p id="zoom-coordinates"></p><button id="cancel-zoom" class="compare-control" data-i18n="ui.cancel"></button><button id="confirm-zoom" class="accent" data-i18n="ui.zoomToThisRegion"></button></div>
+     </div>
+     <div class="compare-legend"><span id="comparison-orientation-legend"><i class="legend forward"></i><!--i18n:ui.forward--> <i class="legend reverse"></i><!--i18n:ui.reverse--></span><span id="identity-legend" hidden data-i18n="ui.querySideIdentity"></span><span id="region-status" role="status"></span><span id="orientation-style" hidden data-i18n="ui.reverseBlocksAreDashed"></span><span class="compare-hint" data-i18n-title="ui.dragToZoomShiftDragToPan" data-i18n="ui.dragToSelectShiftDragToPan"></span></div>
+    </div>
+    <aside class="compare-inspector" data-i18n-aria-label="ui.comparisonResultDetails">
+     <div class="inspector-heading"><b id="inspector-title" data-i18n="ui.chromosomePairs"></b><small id="inspector-count"></small></div>
+     <input id="pair-filter" class="pair-filter" type="search" data-i18n-placeholder="ui.filterChromosomePairs" data-i18n-aria-label="ui.filterChromosomePairs2" hidden>
+     <div id="pair-list" class="pair-list"></div>
+     <section id="track-detail" class="block-detail" aria-live="polite" hidden></section>
+     <div class="bed-actions" data-i18n-aria-label="ui.annotationTracks">
+      <button id="add-bed" class="compare-control" type="button" data-i18n="ui.queryBed"></button>
+      <button id="add-target-bed" class="compare-control" type="button" data-i18n="ui.targetBed"></button>
+      <button id="convert-track-gff" class="compare-control" type="button" data-i18n="ui.gffGtfAnnotations" data-i18n-title="ui.convertGffGtfToBedAndAdd"></button>
+      <button id="open-query-assembly" class="compare-control" type="button" hidden data-i18n="ui.browseQueryAssembly"></button>
+     </div>
+    </aside>
+   </div>
+  </div>
+ </div>
+ <section class="comparison assembly-workspace" id="assembly-workspace" hidden>
+  <header class="compare-heading"><div><div class="compare-title"><h1 data-i18n="ui.assemblyBrowser"></h1><button id="exit-genome" type="button" class="text-button" data-i18n="ui.back"></button></div><p id="genome-file-label" class="utility-help" data-i18n="ui.openAFastaToInspectCoordinatesAnd"></p></div>
+   <div class="compare-actions"><button id="genome-open" class="accent" type="button" data-i18n="ui.openFasta"></button></div>
+  </header>
+  <p id="genome-notice" role="status"></p>
+  <p id="genome-status" class="utility-help" role="status"></p>
+  <div id="genome-empty" class="compare-empty"><div class="genome-empty-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h2 data-i18n="ui.exploreASingleAssembly"></h2><p data-i18n="ui.openAFastaToNavigateChromosomeIntervals"></p><button id="genome-empty-open" class="outline" type="button" data-i18n="ui.openFasta"></button></div>
+  <div id="genome-data" hidden>
+   <div class="utility-panel genome-tools">
+    <div class="utility-fields utility-inline">
+     <label class="utility-field"><!--i18n:ui.sequence--><select id="genome-sequence" data-i18n-aria-label="ui.assemblySequence"></select></label>
+     <form id="genome-position-form" class="utility-fields utility-inline"><label class="utility-field"><!--i18n:ui.coordinates--><input id="genome-position" spellcheck="false" placeholder="chr1:100-1000"></label><button class="compare-control" type="submit" data-i18n="ui.go"></button></form>
+     <div class="utility-actions"><button id="genome-left" class="compare-control" type="button" data-i18n-aria-label="ui.panAssemblyLeft">←</button><button id="genome-right" class="compare-control" type="button" data-i18n-aria-label="ui.panAssemblyRight">→</button><button id="genome-out" class="compare-control" type="button" data-i18n-aria-label="ui.zoomOutOfAssembly">−</button><button id="genome-in" class="compare-control" type="button" data-i18n-aria-label="ui.zoomInOnAssembly">＋</button><button id="genome-full" class="compare-control" type="button" data-i18n="ui.fullLength"></button></div>
+    </div>
+    <div class="genome-ideogram"><input id="genome-overview" type="range" data-i18n-aria-label="ui.positionAlongTheFullSequence"><span id="genome-overview-range" aria-hidden="true"></span></div>
+    <div class="utility-bar genome-track-actions"><p id="genome-seq-summary" class="utility-help"></p>
+     <div class="utility-actions"><button id="genome-n-toggle" class="compare-control" type="button" aria-pressed="true" data-i18n="ui.nRuns"></button><button id="genome-add-bed" class="compare-control" type="button">＋ BED</button><button id="genome-add-gff" class="compare-control" type="button">＋ GFF / GTF</button><button id="genome-utilities" class="compare-control" type="button" data-i18n="ui.fastaTools2"></button></div>
+    </div>
+   </div>
+   <div class="utility-panel genome-chart-panel">
+    <ul id="genome-track-legend" class="genome-track-legend" data-i18n-aria-label="ui.annotationTrackLegend" hidden></ul>
+    <canvas id="genome-chart" tabindex="0" data-i18n-aria-label="ui.assemblyCoordinatesAndAnnotationTracks" aria-describedby="genome-track-status"></canvas>
+    <div class="utility-bar genome-track-footer"><p id="genome-track-status" class="utility-help" role="status"></p><button id="genome-close-gene" class="compare-control" type="button" hidden data-i18n="ui.hideFeatureDetails"></button></div>
+    <aside id="genome-tooltip" class="genome-tooltip" data-i18n-aria-label="ui.annotationFeatureDetails" hidden>
+     <b id="genome-tooltip-title"></b><dl id="genome-tooltip-fields"></dl><span id="genome-copy-status" role="status" class="sr"></span>
+    </aside>
+   </div>
+   <div class="utility-panel genome-bases"><div class="utility-bar"><b data-i18n="ui.basesInThisInterval"></b><button id="genome-read-bases" type="button" class="compare-control" disabled data-i18n="ui.readBases"></button></div><pre id="genome-bases" data-i18n="ui.zoomInToAnIntervalOf2"></pre></div>
+  </div>
+ </section>
+ <dialog data-flow-i18n id="comparison-dialog" aria-labelledby="comparison-dialog-title"><form method="dialog"><div class="dialog-head"><div><h2 id="comparison-dialog-title" data-i18n="ui.loadAlignment"></h2><p id="comparison-dialog-note"></p></div><button value="close" data-i18n-aria-label="ui.close">×</button></div>
+  <div id="comparison-dialog-content"></div><div class="dialog-actions"><button value="close" data-i18n="ui.cancel"></button><button class="accent" id="import-comparison-confirm" type="button" data-i18n="ui.open"></button></div>
+ </form></dialog>
+ <dialog id="statistics-dialog" data-flow-i18n aria-labelledby="statistics-title"><form method="dialog">
+ <div class="dialog-head"><div><h2 id="statistics-title" data-i18n="ui.alignmentStatistics"></h2><p data-flow-i18n data-i18n="ui.computeStatisticsForTheFullResultRegardless"></p></div><button value="close" data-i18n-aria-label="ui.close">×</button></div>
+ <div id="statistics-content"></div><div class="dialog-actions"><button id="stop-statistics" type="button" hidden data-i18n="ui.stopStatistics"></button><button id="run-statistics" type="button" class="accent" data-i18n="ui.computeFullStatistics"></button><button value="close" data-i18n="ui.close"></button></div></form></dialog>
+ <dialog data-flow-i18n id="vector-dialog" aria-labelledby="vector-title"><form method="dialog"><div class="dialog-head"><div><h2 id="vector-title" data-i18n="ui.exportComparisonFigure"></h2><p data-i18n="ui.exportTheCurrentViewAndFiltersChoose"></p></div><button value="close" data-i18n-aria-label="ui.close">×</button></div>
+ <div class="vector-options"><label><!--i18n:ui.fileFormat--><select id="vector-type"><option>SVG</option><option>PDF</option><option>PNG</option></select></label>
+ <label><!--i18n:ui.font--><input id="vector-font" list="plot-fonts" value="Microsoft YaHei"><datalist id="plot-fonts"><option>Microsoft YaHei</option><option>Arial</option><option>Segoe UI</option><option>Times New Roman</option><option>Georgia</option></datalist></label>
+ <label><!--i18n:ui.fontSize--><input id="vector-size" type="number" min="7" max="28" value="11"></label><label><!--i18n:ui.lineWidth--><input id="vector-width" type="number" min="0.3" max="4" step="0.1" value="1"></label>
+ <label id="png-options" hidden><!--i18n:ui.pngResolution--><select id="png-scale"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select><small id="png-pixels" aria-live="polite"></small></label>
+ <label class="vector-legend"><input id="vector-legend" type="checkbox"><!--i18n:ui.includeLegend--></label></div>
+ <div class="dialog-actions"><button value="close" data-i18n="ui.cancel"></button><button id="save-vector" type="button" class="accent" data-i18n="ui.save"></button></div></form></dialog>
+
+
+</section>
+
+<section id="utilities-view" role="tabpanel" aria-labelledby="utilities-tab" hidden>
+ <div class="utilities-shell">
+  <section id="tools-home">
+   <header class="utility-heading"><div><h1 data-i18n="ui.utilities"></h1><p data-i18n="ui.runBatchAlignmentsConnectToAServer"></p></div></header>
+   <div class="utility-cards">
+    <button type="button" class="utility-card" data-utility="batch"><span class="utility-symbol ico" data-icon="queue"></span><span><strong data-i18n="ui.batchAlignment"></strong><small data-i18n="ui.scanAFastaDirectoryAndScheduleConcurrent"></small></span><span aria-hidden="true" class="utility-arrow">→</span></button>
+    <button type="button" class="utility-card" data-utility="server"><span class="utility-symbol ico" data-icon="server"></span><span><strong data-i18n="ui.serverConnection"></strong><small data-i18n="ui.runCommandsOverSshAndTransferFiles"></small></span><span aria-hidden="true" class="utility-arrow">→</span></button>
+    <button type="button" class="utility-card" data-utility="format"><span class="utility-symbol ico" data-icon="convert"></span><span><strong data-i18n="ui.formatConversion"></strong><small data-i18n="ui.convertGffGtfToBedAndAdd"></small></span><span aria-hidden="true" class="utility-arrow">→</span></button>
+    <button type="button" class="utility-card" data-utility="fasta"><span class="utility-symbol ico" data-icon="file"></span><span><strong data-i18n="ui.fastaTools2"></strong><small data-i18n="ui.countBasesLocateNRunsOrTransform"></small></span><span aria-hidden="true" class="utility-arrow">→</span></button>
+   </div>
+   <div class="utility-context"><div><i class="utility-light" id="home-server-light" aria-hidden="true"></i><b id="home-server" data-i18n="ui.serverDisconnected"></b><span id="home-server-note"></span></div><button id="home-batch" class="text-button" type="button" hidden data-i18n="ui.viewLatestQueue"></button></div>
+  </section>
+  <section id="utility-fasta" hidden>
+   <header class="utility-heading"><div><button class="utility-back text-button" type="button" data-utility="home" data-i18n="ui.utilities2"></button><h1 tabindex="-1" data-i18n="ui.fastaTools2"></h1><p data-i18n="ui.countBasesAndNRunsOrCreate"></p></div></header>
+   <section class="utility-panel" id="fasta-header-panel">
+    <div class="utility-bar"><div><h2 id="fasta-file-label" data-i18n="ui.chooseFasta"></h2><p id="fasta-status" class="utility-help" role="status" data-i18n="ui.supportsMultiRecordFastaAndGzFiles"></p></div><div class="utility-actions"><button id="fasta-stop" class="compare-control" type="button" hidden data-i18n="ui.stop"></button><button id="fasta-open" class="accent" type="button" data-i18n="ui.openFasta"></button></div></div>
+   </section>
+   <div id="fasta-empty" class="compare-empty fasta-empty">
+    <div class="fasta-empty-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <h2 data-i18n="ui.inspectBaseCompositionAndNRuns"></h2>
+    <p data-i18n="ui.openOrDropAFastaOrGz"></p>
+    <button id="fasta-empty-open" class="outline" type="button" data-i18n="ui.openFasta"></button>
+   </div>
+   <div id="fasta-details" hidden>
+    <section class="utility-panel fasta-section"><div class="utility-bar"><h2 data-i18n="ui.baseComposition"></h2><div class="utility-actions"><button id="fasta-export-stats" type="button" class="compare-control" data-i18n="ui.exportTsv"></button><button id="fasta-to-genome" type="button" class="compare-control" data-i18n="ui.openInAssemblyBrowser"></button></div></div>
+     <div id="fasta-summary" class="batch-metrics"></div><label class="utility-field"><!--i18n:ui.filterSequences--><input id="fasta-filter" type="search" data-i18n-placeholder="ui.enterAChromosomeOrSequenceName"></label>
+     <div id="fasta-records" class="fasta-table-scroll"></div><p class="utility-help" data-i18n="ui.gcContentUsesScorableACG"></p>
+    </section>
+    <section class="utility-panel fasta-section"><div class="utility-bar"><h2 data-i18n="ui.nRuns"></h2><button id="fasta-export-n" type="button" class="compare-control" data-i18n="ui.exportAllNRunsAsBed"></button></div>
+     <p id="fasta-gap-summary" class="utility-help"></p><div id="fasta-gaps" class="fasta-table-scroll"></div>
+    </section>
+    <section class="utility-panel fasta-section"><h2 data-i18n="ui.sequenceTransformations"></h2>
+     <div class="utility-fields">
+      <label class="utility-field"><!--i18n:ui.operation--><select id="fasta-operation"><option value="revcomp" data-i18n="ui.reverseComplement"></option><option value="reverse" data-i18n="ui.reverse"></option><option value="complement" data-i18n="ui.complement"></option><option value="uppercase" data-i18n="ui.convertToUppercase"></option><option value="extract" data-i18n="ui.extractAnInterval"></option></select></label>
+      <label class="utility-field" id="fasta-alphabet-field"><!--i18n:ui.nucleicAcidType--><select id="fasta-alphabet"><option>DNA</option><option>RNA</option></select></label>
+     </div>
+     <div class="utility-fields" id="fasta-extract" hidden><label class="utility-field"><!--i18n:ui.sequence--><select id="fasta-extract-name"></select></label><label class="utility-field"><!--i18n:ui.start1Based--><input id="fasta-extract-start" inputmode="numeric" value="1"></label><label class="utility-field"><!--i18n:ui.endInclusive--><input id="fasta-extract-end" inputmode="numeric" data-i18n-placeholder="ui.endOfSequence"></label></div>
+     <div class="utility-actions"><button id="fasta-transform" class="accent" type="button" data-i18n="ui.convertAndSaveFasta"></button></div>
+     <div class="utility-bar" id="fasta-output" hidden><p id="fasta-output-label" class="utility-help"></p><div class="utility-actions"><button id="fasta-use-query" class="compare-control" type="button" data-i18n="ui.useAsQuery"></button><button id="fasta-use-target" class="compare-control" type="button" data-i18n="ui.useAsTarget"></button><button id="fasta-open-output" class="compare-control" type="button" data-i18n="ui.browseNewFasta"></button></div></div>
+    </section>
+   </div>
+  </section>
+  <section id="utility-batch" data-flow-i18n hidden>
+   <header class="utility-heading"><div><button class="utility-back text-button" type="button" data-utility="home" data-i18n="ui.utilities2"></button><button id="batch-origin" class="utility-back text-button" type="button" hidden></button><h1 tabindex="-1" data-i18n="ui.batchAlignment"></h1><p data-i18n="ui.eachFastaFileIsOneInputThe"></p></div>
+    <label class="utility-field utility-history"><!--i18n:ui.batchHistory--><select id="batch-history" data-i18n-aria-label="ui.batchHistory"><option value="" data-i18n="ui.newQueue"></option></select></label></header>
+   <div id="batch-draft">
+    <div class="utility-layout">
+     <section class="utility-panel">
+      <h2 data-i18n="ui.sequenceSource"></h2>
+      <div class="utility-fields utility-inline">
+       <label class="utility-field"><!--i18n:ui.directoryLocation--><select id="batch-source"><option value="local" data-i18n="ui.local"></option><option value="server" disabled data-i18n="ui.serverDisconnected"></option></select></label>
+       <button id="batch-scan" class="compare-control" type="button" data-i18n="ui.chooseDirectory"></button><button id="batch-connect" class="text-button" type="button" data-i18n="ui.connectToServer2"></button>
+      </div>
+      <label class="utility-field" id="batch-path-field" hidden><!--i18n:ui.serverDirectory--><input id="batch-path" spellcheck="false" placeholder="/path/to/assemblies"></label>
+      <p class="utility-file-path" id="batch-folder" hidden></p>
+      <div id="batch-file-section" hidden>
+       <div class="utility-bar"><b id="batch-file-count"></b><div><button id="batch-all" class="text-button" type="button" data-i18n="ui.selectAll"></button><button id="batch-none" class="text-button" type="button" data-i18n="ui.clear"></button></div></div>
+       <label class="sr" for="batch-filter" data-i18n="ui.filterFastaFiles"></label><input id="batch-filter" data-i18n-placeholder="ui.filterFilenames" type="search">
+       <div id="batch-files" class="utility-file-list" data-i18n-aria-label="ui.detectedFastaFiles"></div>
+       <p id="batch-skipped" class="utility-help" hidden></p>
+      </div>
+      <p id="batch-source-help" class="utility-help" data-i18n="ui.scansSubdirectoriesForCommonFastaFilesAnd"></p>
+      <div id="batch-drop-zone" class="batch-drop-zone">
+       <span class="ico" data-icon="folder" aria-hidden="true"></span>
+       <b data-i18n="ui.dropAFastaDirectoryHereOrChoose"></b>
+       <small data-i18n="ui.scansSubdirectoriesForFaFastaFnaAnd"></small>
+      </div>
+     </section>
+     <section class="utility-panel">
+      <h2 data-i18n="ui.pairingAndScheduling"></h2>
+      <fieldset class="utility-modes"><legend class="sr" data-i18n="ui.pairingMode"></legend>
+       <label><input type="radio" name="batch-mode" value="1vn" checked><span><b>1vN</b><small data-i18n="ui.oneFixedQueryAgainstAllOtherFiles"></small></span></label>
+       <label><input type="radio" name="batch-mode" value="nvn"><span><b>NvN</b><small data-i18n="ui.alignEachDistinctPairOnce"></small></span></label>
+      </fieldset>
+      <label id="batch-reference-field" class="utility-field"><!--i18n:ui.queryReference--><select id="batch-reference"><option value="" data-i18n="ui.chooseAQueryFasta"></option><option value="@local" data-i18n="ui.chooseLocalFasta"></option><option value="@server" data-i18n="ui.chooseServerFasta"></option></select></label>
+      <div class="utility-fields"><label class="utility-field"><!--i18n:ui.runOn--><select id="batch-destination"><option value="local" data-i18n="ui.local"></option><option value="server" disabled data-i18n="ui.serverDisconnected"></option></select></label>
+       <label class="utility-field"><!--i18n:ui.defaultSensitivity--><select id="batch-tier"><option>Lite</option><option>Medium</option><option selected>High</option><option>Max</option></select></label>
+       <label class="utility-field"><!--i18n:ui.defaultLoadingMode--><select id="batch-load"><option value="preload">Preload</option><option value="low">Low</option></select></label></div>
+      <div class="utility-bar"><b data-i18n="ui.cpuPool"></b><div class="utility-actions"><button id="batch-recommend" class="text-button" type="button" data-i18n="ui.useRecommended"></button><button id="batch-cpu-all" class="text-button" type="button" data-i18n="ui.selectAll"></button></div></div>
+      <div class="utility-cpus" id="batch-cpus" data-i18n-aria-label="ui.logicalCpusForBatchJobs"></div>
+      <div class="utility-fields"><label class="utility-field"><!--i18n:ui.concurrencyLimit--><input id="batch-concurrency" type="number" min="1" data-i18n-placeholder="ui.auto"></label>
+        <label class="utility-field"><!--i18n:ui.defaultCoresPerJob--><input id="batch-threads" type="number" min="1" value="1" required></label>
+        <label class="utility-field"><!--i18n:ui.defaultThreadsPerCore--><select id="batch-smt"><option value="1" data-i18n="ui.1Thread"></option><option value="2" data-i18n="ui.2ThreadsSmt"></option></select></label></div>
+      <p id="batch-budget" class="utility-help"></p>
+      <p id="batch-engine-note" class="utility-help"></p>
+     </section>
+    </div>
+    <section class="utility-panel utility-queue">
+     <div class="utility-bar"><h2><!--i18n:ui.queuePreview--> <span id="batch-total"></span></h2><label class="utility-sort"><!--i18n:ui.order--><select id="batch-order" data-i18n-original-width><option value="name" data-i18n="ui.filename"></option><option value="large" data-i18n="ui.largestFirst"></option></select></label></div>
+     <div id="batch-check-toolbar" class="utility-bar queue-check-toolbar" hidden><span id="batch-checked" class="utility-help"></span><div class="utility-actions"><button id="batch-check-page" class="text-button" type="button" data-i18n="ui.selectThisPage"></button><button id="batch-uncheck" class="text-button" type="button" data-i18n="ui.clearSelection"></button></div></div>
+     <div id="batch-preview"></div>
+     <div class="utility-bar utility-queue-footer"><div id="batch-preview-pages" class="utility-pages" hidden><button id="batch-preview-prev" type="button" class="compare-control" data-i18n="ui.previousPage"></button><span id="batch-preview-page"></span><button id="batch-preview-next" type="button" class="compare-control" data-i18n="ui.nextPage"></button></div></div>
+    </section>
+    <section class="utility-panel utility-queue">
+     <div class="utility-bar"><h2 data-i18n="ui.concurrencyPlan"></h2><label class="utility-sort"><!--i18n:ui.scheduling--><select id="batch-strategy" data-i18n-original-width><option value="auto" data-i18n="ui.smartScheduling"></option><option value="listed" data-i18n="ui.followPreviewOrder"></option></select></label></div>
+     <p id="batch-plan-note" class="utility-help" data-i18n="ui.schedulesByFileSizeSensitivityAndAvailable"></p>
+     <div id="batch-waves" class="batch-waves" hidden></div>
+     <div class="utility-actions"><button id="batch-calculate" class="compare-control" type="button" disabled data-i18n="ui.calculatePlan"></button><button id="batch-start" class="accent" type="button" disabled data-i18n="ui.startConcurrentAlignment"></button></div>
+    </section>
+   </div>
+   <section id="batch-live" class="utility-panel utility-queue" hidden>
+    <div class="utility-bar"><div><h2 id="batch-live-title"></h2><p id="batch-live-meta" class="utility-help"></p></div><div class="utility-actions"><button id="batch-pause" class="compare-control" type="button" data-i18n="ui.pauseDispatch"></button><button id="batch-stop" class="compare-control" type="button" data-i18n="ui.cancelBatch"></button></div></div>
+    <div id="batch-progress-track" class="queue-progress-track">
+      <progress id="batch-progress" value="0" max="1" data-i18n-aria-label="ui.batchProgress"></progress><span aria-hidden="true"></span>
+    </div>
+    <p id="batch-live-count" role="status"></p>
+    <section id="batch-monitor" class="batch-monitor" hidden>
+     <div class="utility-bar"><b data-i18n="ui.liveResources"></b><span id="batch-monitor-time" class="utility-help"></span></div>
+     <div class="batch-metrics"><div><small data-i18n="ui.systemCpu"></small><b id="batch-host-cpu">—</b></div><div><small data-i18n="ui.selectedCpus"></small><b id="batch-pool-cpu">—</b></div><div><small data-i18n="ui.systemMemory"></small><b id="batch-host-memory">—</b></div><div><small data-i18n="ui.allocatedCores"></small><b id="batch-active-cores">—</b></div></div>
+     <canvas id="batch-monitor-chart" width="800" height="62" data-i18n-aria-label="ui.recentSystemCpuAndMemoryUsage"></canvas>
+     <p class="utility-help" id="batch-monitor-note" data-i18n="ui.samplesIncludeOtherProcessesOnTheExecution"></p>
+    </section>
+    <div id="batch-results"></div>
+    <div id="batch-live-pages" class="utility-pages"><button id="batch-live-prev" type="button" class="compare-control" data-i18n="ui.previousPage"></button><span id="batch-live-page"></span><button id="batch-live-next" type="button" class="compare-control" data-i18n="ui.nextPage"></button></div>
+   </section>
+  </section>
+  <section id="utility-server" hidden>
+   <header class="utility-heading"><div><button class="utility-back text-button" type="button" data-utility="home" data-i18n="ui.utilities2"></button><h1 tabindex="-1" data-i18n="ui.serverConnection"></h1><p data-i18n="ui.connectToUseServerCpusInTasks"></p></div></header>
+   <div id="server-form-slot"><form id="server-form" class="utility-panel">
+    <h2 data-i18n="ui.connectionProfile"></h2>
+    <div class="utility-fields">
+     <label class="utility-field"><!--i18n:ui.connectionProfile--><select id="server-profile"><option value="openssh" data-i18n="ui.opensshKeyOrAgent"></option></select></label>
+     <label class="utility-field"><!--i18n:ui.host--><input id="server-host" spellcheck="false" placeholder="host.example.org" required></label>
+     <label class="utility-field"><!--i18n:ui.username--><input id="server-user" spellcheck="false" required></label>
+     <label class="utility-field utility-port"><!--i18n:ui.port--><input id="server-port" type="number" min="1" max="65535" value="22" required></label>
+    </div>
+    <div class="utility-fields">
+     <label class="utility-field"><!--i18n:ui.serverWorkingDirectory--><input id="server-root" spellcheck="false" placeholder="/path/to/work" required></label>
+     <label class="utility-field"><!--i18n:ui.r261S9Path--><input id="server-engine" spellcheck="false" placeholder="/path/to/lia"></label>
+     <label class="utility-field"><!--i18n:ui.alignerPythonOptional--><input id="server-python" spellcheck="false" placeholder="/path/to/python3"></label>
+    </div>
+    <p id="server-auth-help" class="utility-help"></p>
+    <div class="utility-actions"><button class="accent" id="server-connect" type="submit" data-i18n="ui.connectToServer"></button></div>
+   </form></div>
+   <div id="server-workspace" hidden>
+    <section class="utility-panel utility-server-status">
+     <div class="utility-bar"><div><h2><i class="utility-light live" aria-hidden="true"></i> <span id="server-hostname"></span></h2><p id="server-summary" class="utility-help"></p></div>
+      <div class="utility-actions"><button id="server-refresh" class="compare-control" type="button" data-i18n="ui.refreshCpus"></button><button id="server-disconnect" class="compare-control" type="button" data-i18n="ui.disconnect"></button></div></div>
+    </section>
+    <section class="utility-panel utility-server-work">
+     <div class="utility-switch" role="group" data-i18n-aria-label="ui.serverTools"><button data-server-mode="ssh" type="button" aria-pressed="true"><span class="ico" data-icon="terminal"></span><!--i18n:ui.sshTerminal--></button><button data-server-mode="sftp" type="button" aria-pressed="false"><span class="ico" data-icon="folder"></span><!--i18n:ui.sftpFiles--></button><button data-server-mode="engine" type="button" aria-pressed="false"><span class="ico" data-icon="cpu"></span><!--i18n:ui.liaEngine--></button></div>
+     <div id="server-ssh">
+      <pre id="server-output" tabindex="0" data-i18n-aria-label="ui.sshCommandOutput" data-i18n="ui.enterACommandBelowServerOutputWill"></pre>
+      <form id="ssh-form"><label class="sr" for="ssh-command" data-i18n="ui.sshCommand"></label><textarea id="ssh-command" rows="2" spellcheck="false" data-i18n-placeholder="ui.forExamplePwdOrDfH"></textarea>
+       <div class="utility-bar"><p class="utility-help" data-i18n="ui.eachCommandStartsInTheServerWorking"></p><div class="utility-actions"><button id="ssh-clear" class="compare-control" type="button" data-i18n="ui.clearOutput"></button><button id="ssh-stop" class="compare-control" type="button" hidden data-i18n="ui.stop"></button><button id="ssh-send" class="accent" type="submit" data-i18n="ui.runCommand"></button></div></div>
+      </form>
+     </div>
+     <div id="server-sftp" hidden>
+      <form id="sftp-form" class="utility-fields utility-inline"><label class="utility-field"><!--i18n:ui.serverDirectory--><input id="sftp-path" spellcheck="false" required></label><button type="submit" class="compare-control" data-i18n="ui.openDirectory"></button><button id="sftp-up" type="button" class="compare-control" data-i18n="ui.parentDirectory"></button></form>
+      <div class="utility-bar utility-sftp-bar"><b id="sftp-label" data-i18n="ui.directoryContents"></b><div class="utility-actions"><button id="sftp-upload" class="compare-control" type="button" data-i18n="ui.uploadFile"></button><button id="sftp-batch" class="compare-control" type="button" data-i18n="ui.sendToBatchAlignment"></button></div></div>
+      <div id="sftp-files" class="utility-file-list utility-remote-files" data-i18n-aria-label="ui.serverFiles"></div>
+     </div>
+     <div id="server-engine-page" hidden>
+      <div class="utility-bar"><div><h2 data-i18n="ui.serverEngine"></h2><p id="server-kernel-current" class="utility-help"></p></div><button id="server-install-engine" class="accent" type="button" data-i18n="ui.installCurrentLiaEngine"></button></div>
+      <p class="utility-help" data-i18n="ui.installsInTheServerWorkingDirectoryRequires"></p>
+      <label for="server-kernel-command" class="utility-field" data-i18n="ui.serverCommand"></label>
+      <pre id="server-kernel-command" tabindex="0"></pre>
+      <div class="utility-actions"><button id="copy-server-command" class="compare-control" type="button" data-i18n="ui.copyAlignmentCommand"></button></div>
+     </div>
+    </section>
+   </div>
+  </section>
+  <section id="utility-format" hidden>
+   <header class="utility-heading"><div><button class="utility-back text-button" type="button" data-utility="home" data-i18n="ui.utilities2"></button><h1 tabindex="-1" data-i18n="ui.formatConversion"></h1><p data-i18n="ui.convertAnnotationsToBed6From1Based"></p></div></header>
+   <div id="gff-input-slot"><section id="gff-input-panel" class="utility-panel utility-format">
+    <h2>GFF / GTF → BED</h2>
+    <div class="utility-fields utility-inline">
+     <div class="utility-field"><span data-i18n="ui.annotationInput"></span><div class="utility-input-file"><button id="gff-choose" type="button" class="compare-control" data-i18n="ui.chooseFile"></button><span id="gff-file" data-i18n="ui.supportsGffGff3GtfAndGzFiles"></span></div></div>
+    </div>
+    <details id="gff-advanced" class="gff-advanced"><summary data-i18n="ui.filterAndCrop"></summary>
+     <label class="utility-field"><!--i18n:ui.featureType--><select id="gff-feature"><option value="" data-i18n="ui.allTypes"></option><option selected>gene</option><option>mRNA</option><option>exon</option><option>CDS</option><option value="@custom" data-i18n="ui.customType"></option></select></label>
+     <label id="gff-custom-feature-field" class="utility-field" hidden><!--i18n:ui.customType2--><input id="gff-custom-feature" spellcheck="false"></label>
+     <label class="gff-check"><input type="checkbox" id="gff-crop"><span id="gff-crop-label" data-i18n="ui.exportSelectedIntervalOnly"></span></label>
+     <div id="gff-region-fields" hidden>
+      <div class="utility-fields">
+       <label class="utility-field"><!--i18n:ui.chromosome--><select id="gff-sequence"><option value="" data-i18n="ui.chooseChromosome"></option><option value="@custom" data-i18n="ui.enterNameManually"></option></select></label>
+       <label class="utility-field"><!--i18n:ui.start1Based--><input id="gff-start" inputmode="numeric" data-i18n-placeholder="ui.forExample100001"></label>
+       <label class="utility-field"><!--i18n:ui.endInclusive--><input id="gff-end" inputmode="numeric" data-i18n-placeholder="ui.leaveBlankToEndAtTheChromosome"></label>
+      </div>
+      <label class="utility-field" id="gff-sequence-custom-field" hidden><!--i18n:ui.chromosomeName--><input id="gff-sequence-custom" spellcheck="false"></label>
+      <label class="gff-check" id="gff-rebase-field"><input type="checkbox" id="gff-rebase"><!--i18n:ui.resetCropStartTo10In--></label>
+      <p class="utility-help" id="gff-range-hint" data-i18n="ui.featuresOverlappingTheIntervalAreClippedTo"></p>
+     </div>
+    </details>
+    <div class="utility-actions"><button id="gff-convert" class="accent" type="button" disabled data-i18n="ui.convertAndSaveBed"></button></div>
+   </section></div>
+   <section id="gff-result" class="utility-panel utility-format" hidden>
+    <div class="utility-bar"><div><h2 id="gff-result-name"></h2><p id="gff-result-detail" class="utility-help"></p></div><button id="gff-reveal" class="compare-control" type="button" data-i18n="ui.showFile"></button></div>
+    <div class="utility-actions"><button id="gff-query" type="button" class="compare-control" data-i18n="ui.addToQueryTrack"></button><button id="gff-target" type="button" class="compare-control" data-i18n="ui.addToTargetTrack"></button></div>
+   </section>
+  </section>
+ </div>
+ <div id="utilities-notice" role="status" hidden></div>
+</section>
+
+</main></div>
+<dialog id="server-connect-dialog" class="workflow-dialog" aria-labelledby="server-connect-title">
+ <div class="dialog-head"><div><h2 id="server-connect-title" data-i18n="ui.connectToServer"></h2><p id="server-connect-purpose"></p></div><button type="button" data-workflow-close data-i18n-aria-label="ui.close">×</button></div>
+ <div id="server-connect-slot"></div>
+ <p id="server-connect-notice" class="workflow-notice" role="status"></p>
+</dialog>
+<dialog id="remote-fasta-dialog" class="workflow-dialog" aria-labelledby="remote-fasta-title">
+ <div class="dialog-head"><div><h2 id="remote-fasta-title" data-i18n="ui.addServerFasta2"></h2><p id="remote-fasta-help"></p></div><button type="button" data-workflow-close data-i18n-aria-label="ui.close">×</button></div>
+ <div class="remote-fasta-picks">
+  <div><small data-i18n="ui.querySide"></small><b id="remote-fasta-query" data-i18n="ui.noneSelected"></b></div>
+  <div><small data-i18n="ui.targetSide"></small><b id="remote-fasta-target" data-i18n="ui.noneSelected"></b></div>
+ </div>
+ <form id="remote-fasta-form" class="utility-fields utility-inline"><label class="utility-field"><!--i18n:ui.serverDirectory--><input id="remote-fasta-path" spellcheck="false" required></label><button class="compare-control" type="submit" data-i18n="ui.openDirectory"></button><button id="remote-fasta-up" class="compare-control" type="button" data-i18n="ui.parentDirectory"></button></form>
+ <input id="remote-fasta-filter" type="search" data-i18n-placeholder="ui.filterCurrentDirectory" data-i18n-aria-label="ui.filterServerFastaFiles">
+ <div id="remote-fasta-list" class="utility-file-list utility-remote-files" data-i18n-aria-label="ui.serverDirectoryAndFastaFiles"></div>
+ <p id="remote-fasta-notice" class="workflow-notice" role="status"></p>
+ <div class="dialog-actions"><button type="button" data-workflow-close data-i18n="ui.cancel"></button><button id="remote-fasta-confirm" class="accent" type="button" disabled data-i18n="ui.addToTask"></button></div>
+</dialog>
+<dialog id="batch-job-dialog" class="workflow-dialog batch-job-dialog" aria-labelledby="batch-job-title">
+ <div class="dialog-head"><div><h2 id="batch-job-title" data-i18n="ui.alignmentSettings"></h2><p id="batch-job-pair"></p></div><button type="button" data-workflow-close data-i18n-aria-label="ui.close">×</button></div>
+ <div class="utility-fields">
+  <label class="utility-field"><!--i18n:ui.searchSensitivity--><select id="batch-job-tier"><option>Lite</option><option>Medium</option><option>High</option><option>Max</option></select></label>
+  <label class="utility-field"><!--i18n:ui.loadingMode--><select id="batch-job-load"><option value="preload">Preload</option><option value="low">Low</option></select></label>
+  <label class="utility-field"><!--i18n:ui.cores2--><input id="batch-job-cores" type="number" min="1" required></label>
+  <label class="utility-field"><!--i18n:ui.threadsPerCore--><select id="batch-job-smt"><option value="1" data-i18n="ui.1Thread"></option><option value="2" data-i18n="ui.2ThreadsSmt"></option></select></label>
+ </div>
+ <p class="workflow-notice" id="batch-job-notice" role="status"></p>
+ <div class="dialog-actions"><button id="batch-job-reset" type="button" data-i18n="ui.restoreDefaults"></button><button id="batch-job-apply" type="button" class="compare-control" data-i18n="ui.applyToSelectedPairs"></button><button id="batch-job-save" type="button" class="accent" data-i18n="ui.saveThisPair"></button></div>
+</dialog>
+<dialog id="track-gff-dialog" data-flow-i18n class="workflow-dialog" aria-labelledby="track-gff-title">
+ <div class="dialog-head"><div><h2 id="track-gff-title" data-i18n="ui.addGffGtfAnnotations"></h2><p id="track-gff-context" data-flow-i18n></p></div><button type="button" data-workflow-close data-i18n-aria-label="ui.close">×</button></div>
+ <label class="utility-field" id="track-gff-side-field"><!--i18n:ui.addTo--><select id="track-gff-side"></select></label>
+ <div id="track-gff-slot"></div>
+ <p id="track-gff-notice" class="workflow-notice" role="status"></p>
+</dialog>
+<dialog id="rename-dialog" aria-labelledby="rename-heading"><form id="rename-form">
+<div class="dialog-head"><div><h2 id="rename-heading" data-i18n="ui.renameTask"></h2></div><button id="close-rename" type="button" data-i18n-aria-label="ui.close">×</button></div>
+<label><!--i18n:ui.taskName--><input id="task-name" maxlength="90" required></label>
+<div class="dialog-actions"><button class="accent" type="submit" data-i18n="ui.save"></button></div>
+</form></dialog>
+<dialog id="delete-task-dialog" data-flow-i18n aria-labelledby="delete-task-heading"><form id="delete-task-form">
+ <div class="dialog-head"><div><h2 id="delete-task-heading" data-i18n="ui.deleteTask"></h2><p id="delete-task-name"></p><p data-i18n="tasks.deleteKeepsFiles"></p></div></div>
+ <div class="dialog-actions"><button id="cancel-delete-task" type="button" data-i18n="ui.cancel" autofocus></button><button id="confirm-delete-task" class="accent" type="submit" data-i18n="ui.deleteTask"></button></div>
+</form></dialog>
+<dialog id="settings-dialog" class="workflow-dialog settings-dialog" aria-labelledby="settings-heading">
+ <div class="dialog-head"><h2 id="settings-heading" data-i18n="ui.settings"></h2><button id="close-settings" type="button" data-i18n-aria-label="ui.close">×</button></div>
+ <label class="utility-field" for="interface-language"><span data-i18n="ui.interfaceLanguage"></span><select id="interface-language">
+ </select></label>
+ <form id="settings-preferences-form">
+ 
+ <label class="utility-field" for="settings-output-directory"><span data-i18n="settings.defaultOutputDirectory"></span></label>
+ <div class="settings-path"><input type="text" id="settings-output-directory" autocomplete="off" spellcheck="false">
+ <button type="button" class="compare-control" id="settings-choose-output" data-i18n="ui.chooseDirectory"></button></div>
+ <label class="utility-field" for="settings-output-format"><span data-i18n="settings.defaultOutputFormat"></span><select id="settings-output-format"><option value="general">GENERAL</option><option value="maf">MAF</option><option value="paf">PAF</option></select></label>
+ <label class="utility-field" for="settings-tier"><span data-i18n="ui.defaultSensitivity"></span><select id="settings-tier"><option>Lite</option><option>Medium</option><option>High</option><option>Max</option></select></label><label class="utility-field" for="settings-load"><span data-i18n="ui.defaultLoadingMode"></span><select id="settings-load"><option value="preload">Preload</option><option value="low">Low</option></select></label>
+ <div class="dialog-actions"><button id="settings-reset" type="button" data-i18n="ui.restoreDefaults"></button><button class="accent" type="submit" data-i18n="ui.save"></button></div>
+ </form>
+ <p id="settings-notice" class="workflow-notice" role="status" hidden></p>
+</dialog>
+<dialog id="task-output-dialog" class="workflow-dialog settings-dialog" aria-labelledby="task-output-heading">
+ <div class="dialog-head"><h2 id="task-output-heading" data-i18n="settings.outputOptions"></h2><button id="close-task-output" type="button" data-i18n-aria-label="ui.close">×</button></div>
+ <form id="task-output-form">
+ 
+ <label class="utility-field" for="task-output-directory"><span data-i18n="settings.outputDirectory"></span></label>
+ <div class="settings-path"><input type="text" id="task-output-directory" autocomplete="off" spellcheck="false">
+ <button type="button" class="compare-control" id="task-choose-output" data-i18n="ui.chooseDirectory"></button></div>
+ <label class="utility-field" for="task-output-format"><span data-i18n="settings.outputFormat"></span><select id="task-output-format"><option value="general">GENERAL</option><option value="maf">MAF</option><option value="paf">PAF</option></select></label>
+ 
+ <p id="task-output-notice" class="workflow-notice" role="status" hidden></p>
+ <div class="dialog-actions"><button class="accent" type="submit" data-i18n="ui.save"></button></div>
+ </form>
+</dialog>
+<script defer src="i18n/zh-CN.js"></script>
+<script defer src="i18n/en.js"></script>
+<script defer src="locale.js"></script>
+<script defer src="vector-surface.js"></script>
+<script defer src="motion.js"></script>
+<script defer src="track-bounds.js"></script>
+<script defer src="identity-geometry.js"></script>
+<script defer src="viewer.js"></script>
+<script defer src="genome-viewer.js"></script>
+<script defer src="fasta-panel.js"></script>
+<script defer src="utilities.js"></script>
+<script defer src="app.js"></script>
+</body></html>

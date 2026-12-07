@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="94 222 620 256" role="img" aria-label="LIA">
+  <defs>
+    <linearGradient id="wordmark" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#2e2e2e"/>
+      <stop offset="1" stop-color="#0a0a0a"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#d1d2d3"/>
+      <stop offset="0.45" stop-color="#a6a9ac"/>
+      <stop offset="1" stop-color="#4a4e52"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#wordmark)">
+    <path d="M173 227h57q5 0 3 5l-54 172q-5 14 10 14h99q6 0 4 6l-12 42q-3 11-16 11H140c-36 0-52-24-41-59l56-177q4-14 18-14Z"/>
+    <path d="M373 227h54q5 0 3 6l-57 232q-3 12-16 12h-48q-15 0-11-15l58-219q4-16 17-16Z"/>
+    <path d="M562 224c19 0 34 9 43 26l106 220q3 7-5 7h-61c-8 0-13-3-17-11L555 307q-4-9-9-1l-95 162q-5 9-15 9h-45q-8 0-3-7l128-218c12-19 26-28 46-28Z"/>
+  </g>
+  <path fill="url(#metal)" d="M551 372h9q7 0 10 6l10 23q2 4-1 8l-37 57q-6 10-19 10h-39q-7 0-3-6l51-86q7-12 19-12Z"/>
+</svg>

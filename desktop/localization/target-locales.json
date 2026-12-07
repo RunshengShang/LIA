@@ -1,0 +1,5 @@
+{
+  "source": "zh-CN",
+  "baseline": ["zh-CN", "en"],
+  "priority": ["ja", "ko", "fr", "de", "es", "pt"]
+}

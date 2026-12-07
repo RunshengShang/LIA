@@ -1,0 +1,6 @@
+{
+  "status":"analytical expectation, not Kent-verified",
+  "targetFirst":{"ids":[1,2],"targetUnique":400,"queryUnique":200},
+  "queryFirst":{"ids":[1,3],"targetUnique":200,"queryUnique":400},
+  "reciprocal":{"ids":[1],"targetUnique":200,"queryUnique":200}
+}

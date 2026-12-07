@@ -1,0 +1,246 @@
+/* Thin warm scrollbars instead of classic Windows scrollbars with arrows. */
+* { scrollbar-width: thin; scrollbar-color: #d8c9b6 transparent; }
+:is(.pair-list, .cores, .utility-cpus, .utility-file-list, .fasta-table-scroll, #files, #history) { scrollbar-gutter: stable; }
+
+/* Desktop-style controls: no accidental text selection while clicking or dragging. */
+:is(.tabs, .new, .history-btn, .tool, .send, .compare-tabs, .compare-control, .compare-step, .browser-space-switch,
+    .utility-switch, .utility-card, .quick button, .tier-stops, .accent, .outline, .text-button) { user-select: none; }
+
+/* Sidebar: explain the empty history instead of leaving a blank column. */
+#history:empty::after {
+  content: attr(data-empty); display: block; padding: 4px 9px;
+  color: var(--dim); font-size: 12px; line-height: 1.65;
+}
+
+/* Composer status notice: a readable toast above the composer instead of tiny text under it. */
+#notice {
+  bottom: auto; top: -32px; left: 50%; transform: translateX(-50%); z-index: 4;
+  width: max-content; max-width: 100%; padding: 6px 12px; font-size: 12px; line-height: 1.5;
+  border: 1px solid #e4c5b0; border-radius: 8px; box-shadow: var(--shadow); overflow-wrap: anywhere;
+  animation: lia-enter var(--motion-surface) var(--motion-in);
+}
+#notice:empty { display: none; }
+
+/* Core popover: execution location on one row (label | select | connect). */
+.task-compute { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.task-compute select { width: 100%; max-width: none; }
+.task-compute .text-button { margin-left: 0; white-space: nowrap; }
+
+/* Chevrons inside compare controls: drawn icon, vertically centred, rotates when open. */
+.compare-control .ico.small { width: 11px; height: 11px; color: currentColor; opacity: .72; transition: transform var(--motion-quick) var(--motion-standard); }
+#existing-comparison { display: inline-flex; align-items: center; gap: 6px; }
+.plot-settings[open] summary .ico.small { transform: rotate(180deg); }
+
+/* Browser: align the space switch with the workspace column and tighten the gap below it. */
+.browser-space-switch { margin: 14px 0 0 max(24px, calc((100% - 1780px) / 2 + 24px)); }
+#browser-view > .comparison { padding-top: 14px; }
+@media (max-width: 1120px) { .browser-space-switch { margin-left: 15px; } }
+
+/* Heading actions: equal-width columns only for as many buttons as exist (fixes the lone
+   "打开 FASTA…" button floating in the first of three columns). */
+.compare-heading > .compare-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+
+/* Same "back" chip style in both browser workspaces. */
+#exit-genome { min-height: 28px; border-radius: 7px; padding: 3px 7px; font-size: 11px; color: #6b5b4d; background: #f2ece2; white-space: nowrap; }
+#exit-genome:hover { background: #ecdfcf; color: #463628; }
+
+/* Region step buttons match the 29px selects beside them. */
+.compare-step button { height: 29px; min-width: 29px; }
+
+/* Annotation buttons in the inspector: tidy two-column grid instead of ragged wrapping. */
+.bed-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.bed-actions .compare-control { width: 100%; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.bed-actions :is(#convert-track-gff, #open-query-assembly) { grid-column: 1 / -1; }
+
+/* Single-assembly empty state: illustration and a direct call to action. */
+.genome-empty-art {
+  position: relative; width: 132px; height: 72px; margin: auto; border: 1px solid #dfcdb7; border-radius: 6px;
+  background: repeating-linear-gradient(90deg, #efe2d0 0 1px, transparent 1px 22px);
+}
+.genome-empty-art i { position: absolute; left: 12px; height: 6px; border-radius: 2px; background: #876451; }
+.genome-empty-art i:nth-child(1) { top: 14px; width: 62px; }
+.genome-empty-art i:nth-child(2) { top: 14px; left: 84px; width: 34px; background: #a95545; }
+.genome-empty-art i:nth-child(3) { top: 32px; left: 26px; width: 78px; height: 4px; background: #9b8c73; }
+.genome-empty-art i:nth-child(4) { top: 50px; left: 12px; width: 108px; height: 2px; background: #c9b39c; }
+#genome-empty h2 { margin-top: 15px; }
+#genome-empty button { justify-self: center; }
+
+/* Format conversion: drawn disclosure chevron instead of the native triangle. */
+.gff-advanced summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.gff-advanced summary::-webkit-details-marker { display: none; }
+.gff-advanced summary::before {
+  content: ""; width: 6px; height: 6px; margin: 0 2px 0 1px; border-right: 1.5px solid var(--caramel); border-bottom: 1.5px solid var(--caramel);
+  transform: rotate(-45deg); transition: transform var(--motion-quick) var(--motion-standard);
+}
+.gff-advanced[open] summary::before { transform: rotate(45deg); }
+
+/* Dialog close buttons: a proper hit area with hover feedback. */
+.dialog-head > button {
+  display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; margin: -4px -6px 0 0;
+  border-radius: 8px; color: var(--sub); line-height: 1;
+  transition: background-color var(--motion-quick) var(--motion-standard), color var(--motion-quick) var(--motion-standard);
+}
+.dialog-head > button:hover { background: var(--soft); color: var(--text); }
+.dialog-actions button:not(.accent):not(.compare-control) { border-radius: 8px; transition: background-color var(--motion-quick) var(--motion-standard); }
+.dialog-actions button:not(.accent):not(.compare-control):hover:not(:disabled) { background: var(--soft); color: var(--text); }
+
+/* Utility cards: keyboard focus matches the hover affordance. */
+.utility-card:focus-visible { border-color: #cda891; background: #fffaf2; }
+
+
+/* 1. Native file drag-and-drop overlay */
+#run-view, #comparison-workspace, #assembly-workspace, #utility-fasta { position: relative; }
+.drop-active::after {
+  content: attr(data-drop-label);
+  position: absolute; inset: 14px; z-index: 20; pointer-events: none;
+  display: grid; place-items: center; padding: 20px; text-align: center;
+  border: 2px dashed var(--caramel); border-radius: 16px;
+  background: #faf6eedb; color: #7a3b27; font-size: 15px; font-weight: 600;
+  box-shadow: inset 0 0 0 1px #e7d5c2, var(--shadow);
+  animation: lia-enter var(--motion-quick) var(--motion-in);
+}
+
+/* 2. Composer attachment row & swap button */
+.composer-attachment-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.composer-attachment-actions .attachment-add { margin: 0 0 0 3px; }
+.attachment-swap {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px;
+  color: var(--sub); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; background: var(--soft);
+  transition: background-color var(--motion-quick) var(--motion-standard), border-color var(--motion-quick) var(--motion-standard), color var(--motion-quick) var(--motion-standard);
+}
+.attachment-swap:hover { background: var(--hover); border-color: #d2baa1; color: var(--caramel); }
+.attachment-swap .ico { width: 13px; height: 13px; }
+.file-chip { animation: lia-chip-in 170ms var(--motion-in); }
+@keyframes lia-chip-in { from { opacity: 0; transform: translateY(3px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* 3. Sidebar live running dot & history filter */
+.history-filter {
+  width: 100%; height: 30px; margin: 0 0 8px; padding: 4px 9px; font-size: 12px;
+  color: var(--text); background: var(--paper); border: 1px solid var(--border); border-radius: 8px;
+}
+.history-filter::placeholder { color: var(--dim); }
+.history-live-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex: none; margin-left: auto;
+  background: var(--caramel); box-shadow: 0 0 0 3px #a44d3528;
+  animation: lia-live-pulse 1.8s ease-in-out infinite;
+}
+.history-batch .history-live-dot { margin-left: 0; }
+@keyframes lia-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .55; transform: scale(.86); }
+}
+
+/* 4. Comparison browser: compact data-loaded spacing, pair filter & live readout */
+#comparison-workspace:has(#track-data:not([hidden])) .compare-heading { margin-bottom: 10px; }
+#comparison-workspace:has(#track-data:not([hidden])) .compare-heading h1 { font-size: 26px; }
+#comparison-workspace:has(#track-data:not([hidden])) .assembly-summary { margin-bottom: 8px; }
+#comparison-workspace:has(#track-data:not([hidden])) .assembly-card { padding: 6px 10px; gap: 2px; }
+#comparison-workspace:has(#track-data:not([hidden])) .chart-wrap canvas { height: clamp(320px, 47vh, 580px); }
+#region-status { font-variant-numeric: tabular-nums; }
+.compare-hint { color: var(--dim); }
+.pair-filter {
+  width: calc(100% - 14px); height: 28px; margin: 0 7px 2px; padding: 3px 8px; font-size: 11px;
+  color: var(--text); background: var(--paper); border: 1px solid var(--border); border-radius: 7px;
+}
+.pair-card[aria-current=true] { box-shadow: inset 3px 0 0 var(--caramel); }
+
+/* 5. Batch alignment: balanced two-column layout & drag-select CPU pool */
+.utility-layout { align-items: stretch; }
+.utility-layout > .utility-panel:first-child { display: flex; flex-direction: column; }
+.batch-drop-zone {
+  margin-top: 14px; flex: 1; min-height: 150px; padding: 20px 16px;
+  display: grid; place-content: center; justify-items: center; gap: 6px; text-align: center;
+  border: 1.5px dashed #d8c7b3; border-radius: 11px; background: #fbf7ef; cursor: pointer;
+  transition: border-color var(--motion-quick) var(--motion-standard), background-color var(--motion-quick) var(--motion-standard);
+}
+.batch-drop-zone:hover, .batch-drop-zone.is-over { border-color: var(--caramel); background: #f8efe4; }
+.batch-drop-zone .ico { width: 24px; height: 24px; color: var(--caramel); opacity: .82; }
+.batch-drop-zone b { font-size: 13px; color: var(--text); }
+.batch-drop-zone small { font-size: 11px; color: var(--sub); }
+.utility-cpus { touch-action: none; user-select: none; }
+
+/* 6. FASTA empty state & server monospace paths */
+.fasta-empty { margin-top: 14px; }
+.fasta-empty-art {
+  display: flex; align-items: flex-end; justify-content: center; gap: 8px;
+  width: 132px; height: 68px; margin: auto; padding: 12px 16px;
+  border: 1px solid #dfcdb7; border-radius: 6px; background: #faf4ea;
+}
+.fasta-empty-art i { width: 12px; border-radius: 3px 3px 1px 1px; background: #9b8c73; }
+.fasta-empty-art i:nth-child(1) { height: 28px; background: #6f8776; }
+.fasta-empty-art i:nth-child(2) { height: 40px; background: #876451; }
+.fasta-empty-art i:nth-child(3) { height: 34px; background: #6f8776; }
+.fasta-empty-art i:nth-child(4) { height: 42px; background: #876451; }
+.fasta-empty-art i:nth-child(5) { height: 14px; background: #a95545; }
+#fasta-empty h2 { margin-top: 15px; }
+#fasta-empty button { justify-self: center; }
+:is(#server-host, #server-port, #server-root, #server-engine, #server-python, #sftp-path, #batch-path) {
+  font-family: var(--mono); font-size: 12px;
+}
+
+/* 7. Unified sliding pill indicator for all segmented controls */
+.browser-space-switch, .compare-tabs, .utility-switch { position: relative; isolation: isolate; }
+:is(.browser-space-switch, .compare-tabs, .utility-switch).has-tab-indicator button[aria-pressed=true] {
+  background: transparent; box-shadow: none;
+}
+.seg-indicator {
+  position: absolute; inset: 0 auto auto 0; z-index: -1; pointer-events: none;
+  border-radius: 6px; background: var(--paper); box-shadow: 0 1px 4px #66523825;
+}
+.seg-indicator.motion-ready {
+  transition: transform 230ms var(--motion-standard), width 230ms var(--motion-standard);
+}
+.compare-tabs .seg-indicator { border-radius: 7px; }
+
+/* 8. Subtle micro-interactions (welcome bars, staggered utility cards) */
+.welcome-brand .sequence-art i {
+  transform-origin: center;
+  animation: lia-bar-enter 420ms var(--motion-in) backwards;
+}
+.welcome-brand .sequence-art i:nth-child(15) { animation-delay: 20ms; }
+.welcome-brand .sequence-art i:nth-child(14), .welcome-brand .sequence-art i:nth-child(16) { animation-delay: 45ms; }
+.welcome-brand .sequence-art i:nth-child(13), .welcome-brand .sequence-art i:nth-child(17) { animation-delay: 70ms; }
+.welcome-brand .sequence-art i:nth-child(12), .welcome-brand .sequence-art i:nth-child(18) { animation-delay: 95ms; }
+.welcome-brand .sequence-art i:nth-child(11), .welcome-brand .sequence-art i:nth-child(19) { animation-delay: 120ms; }
+.welcome-brand .sequence-art i:nth-child(10), .welcome-brand .sequence-art i:nth-child(20) { animation-delay: 145ms; }
+.welcome-brand .sequence-art i:nth-child(9), .welcome-brand .sequence-art i:nth-child(21) { animation-delay: 170ms; }
+.welcome-brand .sequence-art i:nth-child(n+1):nth-child(-n+8),
+.welcome-brand .sequence-art i:nth-child(n+22) { animation-delay: 195ms; }
+@keyframes lia-bar-enter { from { opacity: 0; transform: scaleY(.25); } to { opacity: var(--a); transform: translateY(-1px) scaleY(1); } }
+
+#tools-home:not([hidden]) .utility-card { animation: lia-enter var(--motion-surface) var(--motion-in) backwards; }
+#tools-home:not([hidden]) .utility-card:nth-child(2) { animation-delay: 30ms; }
+#tools-home:not([hidden]) .utility-card:nth-child(3) { animation-delay: 60ms; }
+#tools-home:not([hidden]) .utility-card:nth-child(4) { animation-delay: 90ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .history-live-dot, .file-chip, .welcome-brand .sequence-art i, #tools-home .utility-card, .drop-active::after {
+    animation: none !important;
+  }
+}
+
+/* LIA ribbon mark shares its apparent width with the wordmark. */
+.welcome-brand { gap: 5px }
+.welcome-mark { display: block; width: clamp(177px,17vw,231px); height: auto }
+.reply-tag { border-color: transparent; background: none }
+@media (max-height: 720px) { .welcome { padding-top: 20px; padding-bottom: 24px } }
+
+/* The downstream method is independent of the upstream aligner. */
+.projection-engine-menu .popover { width: max-content; max-width: min(16rem, 80vw); }
+#projection-engine-options { display: grid; gap: 2px; }
+#projection-engine-options button[aria-pressed=true] { background: #f2dfd2; }
+#projection-engine-options button:disabled { opacity: .62; cursor: not-allowed; }
+#projection-engine-note { margin: 5px 7px; white-space: normal; line-height: 1.4; }
+.ucsc-options {
+  box-sizing: border-box; width: min(17rem, 79vw);
+  padding: 12px; display: grid; gap: 8px;
+}
+.ucsc-options label {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 10px; font-size: 12px;
+}
+.ucsc-options :is(input[type=number], select) {
+  box-sizing: border-box; width: min(8rem, 52%); min-width: 0;
+  padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px;
+  color: inherit; background: var(--paper); font: inherit;
+}

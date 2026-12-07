@@ -1,0 +1,122 @@
+#workspace-header { position: relative; }
+.sidebar-settings { flex: none; margin-block-start: auto; padding-block-start: 10px; }
+.settings-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-inline-size: 100%;
+  padding: 7px 10px;
+  color: var(--text);
+  background: #f5efe6;
+  border: 1px solid #e2dace;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.settings-button:hover { background: #ede1d2; }
+.settings-button .ico { width: 15px; height: 15px; }
+.settings-button span:not(.ico) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collapsed-settings { position: fixed; inset-inline-start: 12px; inset-block-end: 18px; z-index: 4; }
+.collapsed-settings .settings-button { inline-size: 34px; block-size: 34px; padding: 0; }
+.collapsed-settings .settings-button span:not(.ico) { display: none; }
+.settings-dialog { width: min(360px, 92vw); }
+.settings-dialog .dialog-head { margin-bottom: 16px; }
+.settings-dialog #settings-notice { margin: 12px 0 0; }
+
+.i18n-label { position: relative; }
+.i18n-label::before { content: attr(data-original); visibility: hidden; }
+.i18n-text {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome h1 .i18n-text, .compare-heading h1 .i18n-text, .utility-heading h1 .i18n-text {
+  font-family: Georgia, serif;
+}
+.settings-dialog .i18n-label { display: contents; }
+.settings-dialog .i18n-label::before { display: none; }
+.settings-dialog .i18n-text { position: static; }
+
+/* Reserve the window controls without widening the workspace tabs. */
+#workspace-header { padding-inline-end: 25px; }
+body.compact-window-controls #workspace-header { padding-inline-end: 112px; }
+#workspace-header .window-drag-area { min-width: 0; }
+
+
+/* Let translated action labels use their own width. The toolbar wraps as
+   needed instead of letting a truncated label identify a different action. */
+.reply-actions .target-button { max-inline-size: 100%; overflow-wrap: anywhere; }
+
+/* Avoid accession text encroaching onto the next selector and its label. */
+#pair-controls:not([hidden]) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  min-inline-size: 0;
+}
+#pair-controls label { min-inline-size: 0; }
+#pair-controls select {
+  min-inline-size: 0; inline-size: max-content; max-inline-size: min(18vw, 148px);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#pair-controls .compare-step { flex: none; }
+
+/* Utility instructions and FASTA actions are read in sequence. Preserve the
+   full translated wording instead of shrinking it into a source-sized box. */
+:is(#tools-home, #utility-fasta) .utility-heading > div {
+  min-inline-size: 0; overflow-wrap: anywhere;
+}
+#tools-home .utility-card > span:not(.ico, .utility-arrow) {
+  min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere;
+}
+#utility-fasta .utility-bar > :is(div, h2, p) { min-inline-size: 0; }
+#utility-fasta :is(.utility-bar button, .utility-actions button, .utility-help) {
+  max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere;
+}
+#utility-fasta .utility-bar > :not(.utility-actions, button) { flex: 1 1 150px; }
+#utility-fasta .utility-actions { margin-inline-start: auto; }
+#utility-fasta .fasta-empty { overflow-wrap: anywhere; }
+
+/* In the comparison workspace and import dialog, labels must participate in
+   normal layout. Absolute source-language slots can hide controls or overlap
+   result counts when the translation is wider. */
+[data-flow-i18n] .i18n-label { display: contents; }
+[data-flow-i18n] .i18n-label::before { display: none; }
+[data-flow-i18n] .i18n-text {
+  position: static;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: inherit;
+}
+#comparison-workspace .compare-heading > :first-child,
+#comparison-workspace .inspector-heading > b,
+#comparison-workspace .compare-legend > span,
+#comparison-dialog .dialog-head > :first-child { min-inline-size: 0; }
+#comparison-workspace .inspector-heading > b { overflow-wrap: anywhere; }
+#comparison-workspace .inspector-heading > small { flex: none; }
+#comparison-workspace .compare-legend { flex-wrap: wrap; }
+#comparison-workspace #comparison-orientation-legend { white-space: nowrap; }
+#comparison-workspace .compare-legend > span:last-child { white-space: normal; }
+#comparison-dialog #comparison-dialog-note { overflow-wrap: anywhere; }
+
+/* These control groups need each translation's natural width for readable
+   labels and for the tab indicator's geometry, rather than overlay slots. */
+#workspace-header .tabs { min-inline-size: 0; }
+#workspace-header .tabs button { white-space: nowrap; }
+#composer .tools { flex-wrap: wrap; row-gap: 6px; }
+@media (max-width: 1050px) {
+  #workspace-header .tabs button { padding-inline: 8px; gap: 5px; }
+  #workspace-header .tabs button > .ico { flex: none; }
+}
+
+.settings-dialog { width: min(510px, 92vw); max-block-size: 88vh; overflow:auto; }
+.settings-dialog .utility-field { margin-block: 9px 4px; }
+.settings-dialog .utility-field select { width:100%; }
+.settings-dialog .settings-path { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+.settings-dialog input[type=text] { min-width:0; width:100%; box-sizing:border-box; font:inherit; padding:8px; border:1px solid #d8cbb9; border-radius:7px; color:var(--text); background:#fffdf9; }
+.settings-dialog .dialog-actions { margin-block-start:16px; }
+.settings-dialog [role=status] { white-space:normal; }
