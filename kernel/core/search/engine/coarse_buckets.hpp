@@ -1,0 +1,139 @@
+#pragma once
+// Eight buckets retain at most 8*24 positions. Relative endpoints fit in a
+// byte, including the final endpoint. Each aligned 16-byte group has both
+// absolute and relative endpoints for a random probe in the same cache line.
+#include <engine/presence_bits.hpp>
+struct CoarseBuckets {
+    PresenceBits presence;
+    struct Entry {
+        uint32_t key;
+        int x;
+    };
+    struct alignas(16) Group {
+        uint32_t base;
+        unsigned char offsets[9];
+    };
+    static_assert(sizeof(Group) == 16);
+    unsigned mask, pos_bits;
+    bool compact;
+    std::vector<Group> groups;
+    std::vector<uint32_t> packed;
+    std::vector<Entry> entries;
+    std::vector<uint8_t> suffix_present;
+    unsigned bucket(uint32_t key) const {
+        return ((key ^ (key >> 13)) * 2654435761u) & mask;
+    }
+    CoarseBuckets(const std::string& q, unsigned bits, const SeedRuns* runs)
+        : mask((1u << bits) - 1), pos_bits(bits + 4),
+          compact((q.size() - 1) / 4 < (1ull << pos_bits)), groups((size_t(mask) + 8) / 8) {
+        auto each = [&](auto emit) {
+            if (runs)
+                runs->words(q, 4, emit);
+            else
+                scan(q, 20, 4, emit);
+        };
+        std::vector<unsigned char> remaining(mask + 1);
+        each([&](int, uint32_t k) {
+            auto& n = remaining[bucket(k)];
+            if (n < 25)
+                ++n;
+        });
+        unsigned total = 0;
+        for (size_t i = 0; i < groups.size(); ++i) {
+            auto& g = groups[i];
+            g.base = total;
+            for (unsigned j = 0; j < 8; ++j) {
+                size_t b = 8 * i + j;
+                if (b <= mask) {
+                    auto& n = remaining[b];
+                    if (n > 24)
+                        n = 0;
+                    total += n;
+                }
+                g.offsets[j + 1] = static_cast<unsigned char>(total - g.base);
+            }
+        }
+        presence.allocate(total, 28);
+        if (compact)
+            packed.resize(total);
+        else
+            entries.resize(total);
+        if (runs && total < 32768)
+            suffix_present.resize(65536);
+        each([&](int x, uint32_t key) {
+            unsigned b = bucket(key);
+            if (!remaining[b])
+                return;
+            presence.insert(key);
+            const auto& g = groups[b >> 3];
+            unsigned at = g.base + g.offsets[b & 7] + --remaining[b];
+            if (compact)
+                packed[at] = ((key >> bits) << pos_bits) | unsigned(x / 4);
+            else
+                entries[at] = {key, x};
+            if (!suffix_present.empty())
+                suffix_present[key & 65535] = 1;
+        });
+    }
+    template <class F> void visit(const std::string& t, const SeedRuns* runs, F consume) const {
+        if (packed.empty() && entries.empty())
+            return;
+        struct Probe {
+            int y;
+            uint32_t key;
+            unsigned b, lo, hi;
+        };
+        std::array<Probe, 64> batch;
+        unsigned n = 0;
+        auto flush = [&] {
+            for (unsigned i = 0; i < n; ++i) {
+                auto& p = batch[i];
+                const auto& g = groups[p.b >> 3];
+                auto lane = p.b & 7;
+                p.lo = g.base + g.offsets[lane];
+                p.hi = g.base + g.offsets[lane + 1];
+                if (p.lo < p.hi) {
+                    if (compact)
+                        __builtin_prefetch(&packed[p.lo], 0, 0);
+                    else
+                        __builtin_prefetch(&entries[p.lo], 0, 0);
+                }
+            }
+            for (unsigned i = 0; i < n; ++i) {
+                const auto& p = batch[i];
+                if (compact) {
+                    auto tag = (p.key >> (pos_bits - 4)) << pos_bits;
+                    auto cm = (1u << pos_bits) - 1;
+                    for (unsigned j = p.lo; j < p.hi; ++j)
+                        if ((packed[j] & ~cm) == tag)
+                            consume(int((packed[j] & cm) * 4), p.y);
+                } else {
+                    for (unsigned j = p.lo; j < p.hi; ++j)
+                        if (entries[j].key == p.key)
+                            consume(entries[j].x, p.y);
+                }
+            }
+            n = 0;
+        };
+        auto probe = [&](int y, uint32_t key) {
+            if (!suffix_present.empty() && !suffix_present[key & 65535])
+                return;
+            if (!presence.possible(key))
+                return;
+            unsigned b = bucket(key);
+            __builtin_prefetch(&groups[b >> 3], 0, 1);
+            batch[n++] = {y, key, b, 0, 0};
+            if (n == batch.size())
+                flush();
+        };
+        if (runs)
+            runs->target_words(t, probe);
+        else
+            scan(t, 20, 1, [&](int y, uint32_t key) {
+                if (y % 5 != 1 && y % 5 != 3)
+                    probe(y, key);
+            });
+        if (n)
+            flush();
+    }
+};

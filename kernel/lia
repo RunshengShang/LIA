@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""LIA comparative alignment and projection."""
+
+import argparse
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "lib"))
+from auto import decide, TIERS
+from formats import export
+from maf_input import prepare_maf
+
+VERSION = "LIA1.0.0"
+MODEL = ROOT / "runtime/auto-model"
+machine = platform.machine().lower()
+arch = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(machine, machine)
+BIN = ROOT / "runtime" / (sys.platform + "-" + arch)
+EXT = ".exe" if os.name == "nt" else ""
+ENV = {k: v for k, v in os.environ.items() if not k.upper().startswith(("LIA_", "LD_"))}
+
+
+def read(p):
+    return json.loads(p.read_bytes())
+
+
+def write(p, obj):
+    p.write_text(json.dumps(obj, allow_nan=False) + "\n", encoding="utf8")
+
+
+def ensure_build():
+    core = ROOT / "core"
+    manifest = BIN / "sha256.json"
+    stamp = manifest.stat().st_mtime if manifest.exists() else 0
+    if core.is_dir() and (
+        not stamp
+        or any(p.stat().st_mtime > stamp for p in core.rglob("*") if p.is_file())
+        or any(not (BIN / f).exists() for f in read(manifest))
+    ):
+        subprocess.run([sys.executable, core / "build.py"], check=True)
+    for name, sha in read(manifest).items():
+        if Path(name).name != name or hashlib.sha256((BIN / name).read_bytes()).hexdigest() != sha:
+            raise ValueError("Worker checksum mismatch: " + name)
+
+
+def worker(name, *args, env=None, capture=False):
+    return subprocess.run(
+        [str(BIN / (name + EXT)), *map(str, args)],
+        env=env or ENV,
+        check=True,
+        stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+    ).stdout
+
+
+def staged(path, dest):
+    if path.suffix.lower() != ".gz":
+        return path
+    with gzip.open(path, "rb") as src, dest.open("xb") as out:
+        shutil.copyfileobj(src, out)
+    return dest
+
+
+def split(path, folder):
+    folder.mkdir()
+    parts = {}
+    out = None
+    try:
+        with path.open("rb") as f:
+            for line in f:
+                if not parts:
+                    line = line.removeprefix(b"\xef\xbb\xbf")
+                if line.startswith(b">"):
+                    if out:
+                        out.close()
+                    fields = line[1:].split()
+                    if not fields or fields[0] in parts:
+                        raise ValueError("Empty or repeated FASTA identifier")
+                    part = folder / (str(len(parts)) + ".fa")
+                    parts[fields[0]] = part
+                    out = part.open("xb")
+                if out:
+                    out.write(line)
+                elif line.strip():
+                    raise ValueError("Missing FASTA header")
+    finally:
+        if out:
+            out.close()
+    if not parts:
+        raise ValueError("Empty FASTA")
+    return parts
+
+
+def search(a, q, t, work, raw):
+    ref, other = (t, q) if a.reference_side == "target" else (q, t)
+    tier = a.search_mode
+    receipt = {"version": VERSION}
+    if tier == "Auto":
+        row = json.loads(
+            worker(
+                "lia-sketch", "--bank", MODEL / "training-signatures.bin", ref, other, capture=True
+            )
+        )
+        result = decide(row, read(MODEL / "model.json"))
+        tier = result["tier"]
+        receipt.update(requested_mode="Auto", reference_side=a.reference_side, selection=result)
+    receipt["search_mode"] = tier
+    name = "lia-" + tier.lower()
+    env = ENV.copy()
+    if tier == "Medium":
+        env.update(
+            LIA_DISABLE_BAND_SEARCH="1",
+            LIA_OBSERVED_PATHS="2",
+            LIA_EXACT_RECORDS="1",
+            LIA_FIRSTPASS_TUNE="engine",
+            LIA_FIRSTPASS_AFFINE="1",
+            LIA_FIRSTPASS_OPEN_SEEDS="1",
+            LIA_FIRSTPASS_LAZY_QRC="1",
+        )
+
+    def batch(q, t, out):
+        mode = ["first-pass"] if tier == "Medium" else ["full", "--rescue-mode", "band"]
+        worker(
+            name,
+            "align-batch",
+            "--search-mode",
+            *mode,
+            "--threads",
+            a.threads,
+            "--output-format",
+            "general",
+            "--query",
+            q,
+            "--target",
+            t,
+            "--output",
+            out,
+            env=env,
+        )
+
+    if tier == "Lite":
+        worker(name, q, t, raw, a.threads)
+    elif a.load_mode == "low":
+        qs, ts = split(q, work / "queries"), split(t, work / "targets")
+        raw.mkdir()
+        pair = work / "pair"
+        with (raw / "pairs.tsv").open("xb") as index:
+            index.write(b"query\ttarget\toutput\n")
+            for i, (qn, qf) in enumerate(qs.items(), 1):
+                for j, (tn, tf) in enumerate(ts.items(), 1):
+                    batch(qf, tf, pair)
+                    body = f"q{i}_t{j}.general"
+                    (pair / "q1_t1.general").rename(raw / body)
+                    (pair / "pairs.tsv").unlink()
+                    pair.rmdir()
+                    index.write(b"\t".join([qn, tn, body.encode()]) + b"\n")
+    elif tier in ("High", "Max"):
+        sparse = str(int(tier == "Max"))
+        env.update(LIA_BOUNDED_PRELOAD=sparse, LIA_SPARSE_TARGET=sparse, LIA_LEARN_ORDER="1")
+        worker(name, "1vsall", a.reference_side, ref, a.threads, work / "axis", other, env=env)
+        (work / "axis/1").rename(raw)
+    else:
+        batch(q, t, raw)
+    write(raw / "search.json", receipt)
+
+
+def project(a, q, t, raw, out):
+    mode = a.downstream_mode or "one-to-one"
+    if mode == "one-to-many":
+        mode = "query-to-many"
+    flags = []
+    if mode != "one-to-one":
+        receipt = raw / "search.json"
+        tier = a.search_mode
+        if receipt.exists():
+            archived = read(receipt)["search_mode"]
+            if archived not in TIERS or tier not in ("Auto", archived):
+                raise ValueError("Conflicting archived search tier")
+            tier = archived
+        if tier != "Auto":
+            flags = ["--search-mode", tier]
+    worker(
+        "lia-downstream",
+        "--query",
+        q,
+        "--target",
+        t,
+        "--alignments",
+        raw,
+        "--threads",
+        a.threads,
+        "--downstream-mode",
+        mode,
+        "--output",
+        out,
+        *flags,
+        env=dict(ENV, LIA_PRIVATE_OUTPUT_DIR=str(out.parent)),
+    )
+    selection = read(out / "selection.json")
+    report = read(out / "complete/projection.json")
+    final = selection["coherence"] or selection["metrics"]
+    if final["retained_bp"] != selection["final_paired_bp"] or report["mode"] != mode:
+        raise ValueError("Inconsistent projection")
+    for name in ("primary.maf", "primary-edges.tsv", "primary.chain"):
+        src = out / "primary" / name
+        try:
+            os.link(src, out / name)
+        except OSError:
+            shutil.copyfile(src, out / name)
+    report.update(
+        version=VERSION,
+        search_mode=selection["policy"]["upstream_search_mode"],
+        selected_paired_bp=final["retained_bp"],
+        blocks=final["blocks"],
+        reciprocal_first_bp=None,
+        additional_disjoint_bp=None,
+        complete_projection="complete/projection.json",
+        selection="selection.json",
+        downstream_wall_seconds=selection["timing"]["wall_seconds"],
+    )
+    if mode == "one-to-one":
+        report["weight_rule"] = (out / "complete/weight-rule.tsv").read_text().strip()
+    write(out / "projection.json", report)
+
+
+def main():
+    p = argparse.ArgumentParser(
+        prog="lia", description="LIA comparative alignment and projection.", allow_abbrev=False
+    )
+    p.add_argument("--version", action="version", version=VERSION)
+    for arg in ("query", "target", "alignments", "output"):
+        p.add_argument("--" + arg, type=Path, required=arg == "output")
+    p.add_argument("--threads", type=int, default=1)
+    p.add_argument("--search-mode", type=str.title, help="Auto, Lite, Medium, High (default), Max")
+    p.add_argument("--load-mode", choices=["preload", "low"], default="preload")
+    p.add_argument("--reference-side", choices=["query", "target"], default="target")
+    p.add_argument("--output-format", type=str.lower, choices=["general", "gena", "maf", "paf"])
+    p.add_argument("--downstream-analysis", action="store_true")
+    p.add_argument("--downstream-only", action="store_true")
+    p.add_argument(
+        "--downstream-mode",
+        choices=["one-to-one", "one-to-many", "query-to-many", "target-to-many"],
+    )
+    if len(sys.argv) == 1:
+        return p.print_help()
+    a = p.parse_args()
+    saved = a.alignments
+    if a.downstream_only and not saved:
+        p.error("--downstream-only requires --alignments")
+    if saved and (not saved.exists() or a.output_format):
+        p.error("Invalid saved input or export option")
+    maf = saved and saved.is_file()
+    if maf and (a.query or a.target):
+        p.error("Omit FASTAs for pairwise MAF")
+    if not maf and not all(f and f.is_file() for f in (a.query, a.target)):
+        p.error("Two FASTA files required")
+    a.search_mode = {"Light": "Lite", "Rapid": "Medium", "Full": "High"}.get(
+        a.search_mode, a.search_mode or ("Auto" if saved else "High")
+    )
+    if a.search_mode not in ("Auto", *TIERS) or not 1 <= a.threads <= 64:
+        p.error("Invalid tier or thread count")
+    if saved and a.downstream_mode in (None, "one-to-one") and a.search_mode != "Auto":
+        p.error("Saved one-to-one projection is automatic")
+    out = a.output.absolute()
+    if os.path.lexists(out):
+        p.error("Output already exists")
+    ensure_build()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".lia-", dir=out.parent) as tmp:
+        work = Path(tmp)
+        result = work / "result"
+        if maf:
+            raw, q, t = prepare_maf(saved, work)
+        else:
+            q = staged(a.query.resolve(), work / "q.fa")
+            t = staged(a.target.resolve(), work / "t.fa")
+            raw = saved.resolve() if saved else result
+        if not saved:
+            search(a, q, t, work, raw)
+        if saved or a.downstream_analysis or a.downstream_mode:
+            project(a, q, t, raw, result if saved else result / "downstream")
+        if a.output_format in ("paf", "maf"):
+            export(q, t, raw, a.output_format)
+        if os.path.lexists(out):
+            raise FileExistsError(out)
+        result.rename(out)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))
