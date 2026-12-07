@@ -38,8 +38,10 @@ def stage(p, root):
     for name in modules:
         copy(desktop / name, app / name)
     latest = desktop.parent / "LIA1.0.0"
+    license_file = latest / "core/LICENSE"
     if not (latest / "lia").is_file():
         latest = desktop.parent / "kernel"
+        license_file = desktop.parent / "LICENSE"
     runtime = target / "resources/LIA1.0.0"
     (runtime / "runtime").mkdir(parents=True)
     copy(latest / "lia", runtime / "lia")
@@ -48,7 +50,7 @@ def stage(p, root):
         copy(f, runtime / "lib" / f.name)
     for name in ["auto-model", "linux-x64"]:
         copy(latest / "runtime" / name, runtime / "runtime" / name)
-    copy(latest / "core/LICENSE", runtime / "LICENSE")
+    copy(license_file, runtime / "LICENSE")
     copy(latest / "core/licenses", runtime / "licenses")
     receipt = json.loads((runtime / "runtime/linux-x64/sha256.json").read_text())
     workers = {

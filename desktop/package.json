@@ -2,6 +2,7 @@
   "name": "lia-desktop",
   "productName": "LIA",
   "version": "1.0.0",
+  "license": "GPL-3.0-only",
   "private": true,
   "description": "Local comparative genomics workstation for LIA 1.0.0",
   "main": "main.cjs",

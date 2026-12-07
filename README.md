@@ -19,6 +19,6 @@ The first run builds native workers for the host. See the [desktop guide](deskto
 
 ## License
 
-LIA-authored code and documentation are available under the [LIA Noncommercial Research and Education License](LICENSE). It permits eligible nonprofit institutions to use, modify, and share LIA for noncommercial purposes. Redistribution must be free, and commercial use or integration requires separate written permission.
+All LIA-authored files in this repository, including the kernel and desktop application, are licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`).
 
-Third-party components retain their own [licenses and notices](kernel/core/licenses/). The [kernel's bundled license file](kernel/core/LICENSE) retains the Apache 2.0 text for materials under that license.
+Third-party components retain their own [licenses and notices](kernel/core/licenses/).

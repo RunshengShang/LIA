@@ -145,7 +145,7 @@ def stage_app(work, arch, python_arch, python_hash, workers, openssl):
     shutil.copytree(KERNEL / 'runtime/auto-model', runtime / 'runtime/auto-model')
     natives = runtime / 'runtime' / workers.name
     shutil.copytree(workers, natives)
-    shutil.copy2(KERNEL / 'core/LICENSE', runtime / 'LICENSE')
+    shutil.copy2(DESKTOP.parent / 'LICENSE', runtime / 'LICENSE')
     shutil.copytree(KERNEL / 'core/licenses', runtime / 'licenses',
                     ignore=shutil.ignore_patterns('libgcc', 'libstdcxx'))
     openssl_license = next(openssl.glob('LICENSE*'))
