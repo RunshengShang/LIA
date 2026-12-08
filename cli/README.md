@@ -12,6 +12,17 @@ Open [`LIA.com`](LIA.com) on GitHub and use the download button to save the file
 
 When the prompt opens, run `lia --version` to check that it reports `LIA1.0.0`, or run `lia --help` to see all options. The first launch extracts the tools into your user cache. Later launches reuse them.
 
+## Install the Windows or Linux CLI
+
+Download and extract the archive for your system. Run its installer from the extracted directory.
+
+| System | Download | Install |
+| --- | --- | --- |
+| Windows x64 | [ZIP](LIA-1.0.0-cli-win-x64.zip) | `install.cmd` |
+| Linux x64 with glibc | [tar.gz](LIA-1.0.0-cli-linux-x64.tar.gz) | `sh install.sh` |
+
+Open a new terminal and run `lia --version`. Both installers set up `lia` for the current user and include its Python runtime. On Linux, the installer places `lia` in `~/.local/bin` and configures PATH for Bash, Zsh and POSIX shells when needed.
+
 ## Align two FASTA files
 
 Place `query.fa` and `target.fa` in the working directory, or supply their full paths. Put quotes around paths that contain spaces.
