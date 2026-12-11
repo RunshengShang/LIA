@@ -1,6 +1,6 @@
 # LIA CLI 1.0.0
 
-Open [`LIA.com`](LIA.com) on GitHub and use the download button to save the file. The same file bundles LIA and its runtime for offline use on all three platforms. You do not need to install Python or Conda.
+Download [`LIA.com`](https://github.com/RunshengShang/LIA/raw/refs/heads/main/cli/LIA.com?download=). The same file bundles LIA and its runtime for offline use on all three platforms. You do not need to install Python or Conda.
 
 ## Start LIA
 
@@ -18,8 +18,8 @@ Download and extract the archive for your system. Run its installer from the ext
 
 | System | Download | Install |
 | --- | --- | --- |
-| Windows x64 | [ZIP](LIA-1.0.0-cli-win-x64.zip) | `install.cmd` |
-| Linux x64 with glibc | [tar.gz](LIA-1.0.0-cli-linux-x64.tar.gz) | `sh install.sh` |
+| Windows x64 | [ZIP](https://github.com/RunshengShang/LIA/raw/refs/heads/main/cli/LIA-1.0.0-cli-win-x64.zip?download=) | `install.cmd` |
+| Linux x64 with glibc | [tar.gz](https://github.com/RunshengShang/LIA/raw/refs/heads/main/cli/LIA-1.0.0-cli-linux-x64.tar.gz?download=) | `sh install.sh` |
 
 Open a new terminal and run `lia --version`. Both installers set up `lia` for the current user and include its Python runtime. On Linux, the installer places `lia` in `~/.local/bin` and configures PATH for Bash, Zsh and POSIX shells when needed.
 
