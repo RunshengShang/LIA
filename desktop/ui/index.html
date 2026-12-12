@@ -137,10 +137,10 @@
    <div class="compare-tabs-line">
     <nav class="compare-tabs" data-i18n-aria-label="ui.comparisonViews">
      <button data-compare-mode="atlas" aria-pressed="true" data-i18n="ui.genomeDotPlot"></button>
-     <button data-compare-mode="links" aria-pressed="false" data-i18n="ui.chromosomeLinks"></button>
-     <button data-compare-mode="pair" aria-pressed="false" data-i18n="ui.chromosomeDotPlot"></button>
      <button data-compare-mode="tracks" aria-pressed="false" data-i18n="ui.regionTracks"></button>
+     <button data-compare-mode="pair" aria-pressed="false" data-i18n="ui.chromosomeDotPlot"></button>
      <button data-compare-mode="identity" aria-pressed="false" data-i18n="ui.localSimilarity"></button>
+     <button data-compare-mode="links" aria-pressed="false" data-i18n="ui.chromosomeLinks"></button>
     </nav>
     <div class="compare-actions"><button id="comparison-statistics" class="compare-control" data-i18n="ui.alignmentStatistics"></button><button id="export-view" class="compare-control" data-i18n="ui.exportFigure"></button></div>
    </div>
@@ -181,7 +181,7 @@
       <div id="selection-outline" class="selection-outline" hidden></div>
       <div id="zoom-confirm" class="zoom-confirm" hidden role="dialog" data-i18n-aria-label="ui.zoomToSelection"><b data-i18n="ui.zoomToTheSelectedRegion"></b><p id="zoom-coordinates"></p><button id="cancel-zoom" class="compare-control" data-i18n="ui.cancel"></button><button id="confirm-zoom" class="accent" data-i18n="ui.zoomToThisRegion"></button></div>
      </div>
-     <div class="compare-legend"><span id="comparison-orientation-legend"><i class="legend forward"></i><!--i18n:ui.forward--> <i class="legend reverse"></i><!--i18n:ui.reverse--></span><span id="identity-legend" hidden data-i18n="ui.querySideIdentity"></span><span id="region-status" role="status"></span><span id="orientation-style" hidden data-i18n="ui.reverseBlocksAreDashed"></span><span class="compare-hint" data-i18n-title="ui.dragToZoomShiftDragToPan" data-i18n="ui.dragToSelectShiftDragToPan"></span></div>
+     <div class="compare-legend"><span id="comparison-orientation-legend"><i class="legend forward"></i><!--i18n:ui.forward--> <i class="legend reverse"></i><!--i18n:ui.reverse--></span><span id="identity-legend" hidden data-i18n="ui.querySideIdentity"></span><span id="region-status" role="status"></span><span id="orientation-style" hidden data-i18n="ui.reverseBlocksAreDashed"></span><span id="atlas-hint" class="compare-hint" data-i18n="ui.wholeGenomeComparisonPlotDragToSelect"></span><span id="local-plot-hint" class="compare-hint" data-i18n-title="ui.dragToZoomShiftDragToPan" data-i18n="ui.dragToSelectShiftDragToPan" hidden></span></div>
     </div>
     <aside class="compare-inspector" data-i18n-aria-label="ui.comparisonResultDetails">
      <div class="inspector-heading"><b id="inspector-title" data-i18n="ui.chromosomePairs"></b><small id="inspector-count"></small></div>

@@ -61,8 +61,9 @@ async function main() {
     const startPair = Date.now()
     await page.locator('#pair-list button').first().click()
     await page.locator('#region-status').filter({ hasText: '条记录' }).waitFor()
+    assert.equal(await page.locator('#track-canvas').getAttribute('data-mode'), 'tracks')
     const pairMs = Date.now() - startPair
-    await page.screenshot({ path: path.join(evidence, 'chromosome-dotplot.png') })
+    await page.screenshot({ path: path.join(evidence, 'selected-pair-ribbons.png') })
     const original = await page.locator('#position').inputValue()
     const box = await page.locator('#track-canvas').boundingBox()
     await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.31)
