@@ -1,5 +1,6 @@
 """Internal host compiler. Publish only a complete set of workers."""
 
+import argparse
 import concurrent.futures as futures
 import hashlib
 import json
@@ -10,6 +11,17 @@ import subprocess
 import sys
 import tempfile
 
+parser = argparse.ArgumentParser(description="Build LIA native workers.")
+parser.add_argument(
+    "--prefix", type=Path,
+    help="Install relocatable workers under PREFIX/libexec/lia using libraries in PREFIX/lib.",
+)
+prefix = parser.parse_args().prefix
+if prefix is not None:
+    if sys.platform not in ("linux", "darwin"):
+        parser.error("--prefix requires Linux or macOS")
+    prefix = prefix.absolute()
+
 core = Path(__file__).resolve().parent
 os.chdir(core)
 root = core.parent
@@ -19,7 +31,7 @@ arch = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(
     platform.machine().lower(), platform.machine().lower()
 )
 host = sys.platform + "-" + arch
-runtime = root / "runtime"
+runtime = (prefix / "libexec" / "lia" if prefix else root) / "runtime"
 dest = runtime / host
 native = core / "platform"
 ext = ".exe" if win else ""
@@ -30,15 +42,42 @@ cxx = os.getenv("CXX", "clang++" if mac else "g++")
 flags = ["-O3", "-std=c++17", "-pthread", "-fno-fast-math", "-ffp-contract=off"]
 includes = ["-Isearch", "-I.", "-I../third_party/boost-headers"]
 link = ["-static"] if win else []
-if mac:
+if prefix:
+    libdir = prefix / "lib"
+    includes.append(f"-I{prefix / 'include'}")
+    flags.append(f"-ffile-prefix-map={prefix}=.")
+    link.append(f"-L{libdir}")
+    origin = "@loader_path" if mac else "$ORIGIN"
+    rpath = f"{origin}/{os.path.relpath(libdir, dest)}"
+    if mac:
+        link.extend(["-Wl,-headerpad_max_install_names", f"-Wl,-rpath,{rpath}"])
+elif mac:
     for lib in ["openssl@3", "xz", "zstd"]:
-        prefix = subprocess.check_output(["brew", "--prefix", lib], text=True).strip()
-        includes.append("-I" + prefix + "/include")
-        link.append("-L" + prefix + "/lib")
+        brew_prefix = subprocess.check_output(["brew", "--prefix", lib], text=True).strip()
+        includes.append("-I" + brew_prefix + "/include")
+        link.append("-L" + brew_prefix + "/lib")
 
 
 def run(args):
     subprocess.run(list(map(str, args)), check=True)
+
+
+def finalize_worker(worker):
+    if not mac:
+        # Replace any absolute search paths injected by the compiler wrapper.
+        run(["patchelf", "--set-rpath", rpath, worker])
+        return
+
+    # Some dylibs record an absolute install name even when linked with -L.
+    changes = []
+    libraries = subprocess.check_output(["otool", "-L", worker], text=True)
+    for line in libraries.splitlines()[1:]:
+        library = Path(line.strip().split(" (compatibility version", 1)[0])
+        if library.is_relative_to(libdir):
+            changes.extend(["-change", library, f"@rpath/{library.relative_to(libdir)}"])
+    if changes:
+        run(["install_name_tool", *changes, worker])
+    run(["codesign", "--force", "--sign", "-", worker])
 
 
 def build(tmp):
@@ -157,7 +196,12 @@ def build(tmp):
             jobs.append(pool.submit(binary, "scheduler", native / "scheduler.cpp", ["-municode"]))
         for j in jobs:
             j.result()
-    hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir()}
+    # The launcher verifies these exact bytes after installation.
+    hashes = {}
+    for worker in sorted(out.iterdir()):
+        if prefix:
+            finalize_worker(worker)
+        hashes[worker.name] = hashlib.sha256(worker.read_bytes()).hexdigest()
     (out / "sha256.json").write_text(json.dumps(hashes, indent=2))
     if dest.exists():
         dest.rename(tmp / "previous")
@@ -169,6 +213,7 @@ def build(tmp):
         raise
 
 
+runtime.mkdir(parents=True, exist_ok=True)
 lock = runtime / (host + ".building")
 lock.mkdir()
 try:
