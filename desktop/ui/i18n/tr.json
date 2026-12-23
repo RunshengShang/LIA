@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "FASTA için bir seçenek",
     "ui.chromosome": "kromozom",
     "ui.chromosomeDotPlot": "Çerçeve - Plot",
-    "ui.chromosomeLinks": "Krom - Bağlantı",
+    "ui.sampledDensity": "Örneklenmiş yoğunluk önizlemesi",
     "ui.chromosomeName": "Chromosom Adı",
     "ui.chromosomePairs": "Chromosom çiftleri",
     "ui.clear": "açık",

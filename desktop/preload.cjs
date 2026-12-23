@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('lia', {
   comparisonCancel: invoke('comparison-cancel'),
   comparisonQuery: invoke('comparison-query'),
   comparisonExport: invoke('comparison-export'),
+  plotFont: invoke('plot-font'),
   comparisonStatistics: invoke('comparison-statistics'),
   cancelStatistics: invoke('comparison-statistics-cancel'),
   onStatisticsProgress: listen('statistics-progress'),

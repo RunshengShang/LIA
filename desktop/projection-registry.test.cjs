@@ -54,6 +54,11 @@ test(
     await write('p1', { executable: '../' + p.basename })
     await assert.rejects(p.add(source, install), /版本号/)
     await write('p1')
+    const bundled = (await p.available(install, linux)).map((x) => x.id)
+    assert.deepEqual(
+      bundled.filter((id) => id !== 'ucsc-rbest').sort(),
+      ['lia-builtin', 'lia-r261-s93']
+    )
     const id = await p.add(source, install)
     assert.match(id, /^lia-proj-[a-f\d]{32}$/)
     assert.equal(await p.add(source, install), id)
@@ -77,7 +82,7 @@ test(
     )
     assert.deepEqual(
       (await p.available(install, linux)).map((x) => x.id).sort(),
-      ['lia-builtin', id, v2].sort()
+      [...bundled, id, v2].sort()
     )
     await fs.appendFile(picked.payload.projectionExecutable, Buffer.from([9]))
     await assert.rejects(

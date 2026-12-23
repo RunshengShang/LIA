@@ -5,3 +5,7 @@
 /cli/LIA.com filter=lfs diff=lfs merge=lfs -text
 /cli/LIA-1.0.0-cli-win-x64.zip filter=lfs diff=lfs merge=lfs -text
 /cli/LIA-1.0.0-cli-linux-x64.tar.gz filter=lfs diff=lfs merge=lfs -text
+
+# Keep the desktop rendering assets identical on all platforms.
+/desktop/ui/vendor/** -text -diff linguist-vendored
+/SHA256SUMS.txt text eol=lf

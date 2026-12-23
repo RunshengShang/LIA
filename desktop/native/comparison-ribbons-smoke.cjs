@@ -38,9 +38,8 @@ async function main() {
       await page.locator('#vector-type').selectOption('SVG')
       await page.locator('#vector-size').fill(String(fontSize))
       await page.locator('#save-vector').click()
-      await page.waitForFunction(
-        () => /已导出当前比较图|comparison figure exported/i.test(document.querySelector('#browser-notice').textContent)
-      )
+      await page.locator('#vector-dialog').waitFor({ state: 'hidden' })
+      assert.ok((await fs.stat(file)).size > 0)
       const svg = await fs.readFile(file, 'utf8')
       return page.evaluate((text) => {
         const doc = new DOMParser().parseFromString(text, 'image/svg+xml')

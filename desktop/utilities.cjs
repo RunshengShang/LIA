@@ -4,7 +4,6 @@ const { createReadStream, createWriteStream } = require('node:fs')
 const { randomUUID } = require('node:crypto')
 const { pipeline } = require('node:stream/promises')
 const { createGunzip } = require('node:zlib')
-const readline = require('node:readline')
 
 const fastaName = /\.(?:fa|fasta|fna|fas|fsa)(?:\.gz)?$/i
 const compressed = (file) => /\.gz$/i.test(file)
@@ -81,22 +80,29 @@ function pairAt(length, mode, index) {
 function gffAttributes(attributes) {
   const values = new Map()
   const decode = (value) => {
+    if (!value.includes('%')) return value
     try {
       return decodeURIComponent(value)
     } catch {
       return value
     }
   }
-  for (const field of attributes.match(/(?:[^;"\\]|\\.|"(?:[^"\\]|\\.)*")+/g) || []) {
-    const item = field.trim().match(/^([^=\s]+)=(.*)$/)
-    const quoted = item ? null : field.trim().match(/^(\S+)\s+"(.*)"$/)
-    if (item) {
-      const [, key, value] = item
+  const fields = /["\\]/.test(attributes)
+    ? attributes.match(/(?:[^;"\\]|\\.|"(?:[^"\\]|\\.)*")+/g) || []
+    : attributes.split(';')
+  for (const raw of fields) {
+    const field = raw.trim()
+    const eq = field.indexOf('=')
+    if (eq > 0 && !/\s/.test(field.slice(0, eq))) {
+      const key = field.slice(0, eq), value = field.slice(eq + 1)
       values.set(
         key,
         key === 'Parent' || key === 'Dbxref' ? value.split(',').map(decode) : decode(value)
       )
-    } else if (quoted) values.set(quoted[1], quoted[2].replace(/\\([\\"])/g, '$1'))
+    } else {
+      const quoted = field.match(/^(\S+)\s+"(.*)"$/)
+      if (quoted) values.set(quoted[1], quoted[2].replace(/\\([\\"])/g, '$1'))
+    }
   }
   return values
 }
@@ -104,41 +110,59 @@ function gffAttributes(attributes) {
 function bedName(values, feature) {
   return (
     (
-      ['Name', 'gene_name', 'ID', 'transcript_id', 'gene_id']
-        .map((key) => values.get(key))
-        .find(Boolean) || feature
+      values.get('Name') || values.get('gene_name') || values.get('ID') ||
+      values.get('transcript_id') || values.get('gene_id') || feature
     )
       .replace(/[\x00-\x1f\x7f]+/g, ' ')
       .trim() || feature
   )
 }
 
-async function gffMetadata(file) {
-  const stream = createReadStream(file)
-  const input = compressed(file) ? stream.pipe(createGunzip()) : stream
+// Decode once per chunk and keep promises off the per-feature hot path.
+async function* gffLines(file, fatal) {
+  const stream = createReadStream(file, { highWaterMark: 256 * 1024 })
+  const input = compressed(file) ? stream.pipe(createGunzip({ chunkSize: 128 * 1024 })) : stream
   if (input !== stream) stream.on('error', (error) => input.destroy(error))
-  const rows = readline.createInterface({ input, crlfDelay: Infinity })
-  const sequences = new Set(),
-    types = new Set()
+  const decoder = new TextDecoder('utf-8', { fatal })
+  let tail = ''
   try {
-    for await (const row of rows) {
-      const line = row.replace(/^\uFEFF/, '')
-      if (/^##FASTA(?:\s|$)/.test(line)) break
-      const definition = /^##sequence-region\s+(\S+)/.exec(line)
-      if (definition) sequences.add(definition[1])
-      if (!line || line.startsWith('#')) continue
-      const [sequence, , type] = line.split('\t', 4)
-      if (sequence && type) {
-        sequences.add(sequence)
-        types.add(type)
-      }
+    for await (const chunk of input) {
+      const text = tail + decoder.decode(chunk, { stream: true })
+      // Hold a trailing CR until the next chunk distinguishes CRLF from CR.
+      const pending = text.endsWith('\r')
+      const body = pending ? text.slice(0, -1) : text
+      const lines = body.includes('\r') ? body.split(/\r\n?|\n/) : body.split('\n')
+      tail = lines.pop() + (pending ? '\r' : '')
+      yield lines
     }
-    return { sequences: [...sequences], types: [...types].sort() }
+    yield [(tail + decoder.decode()).replace(/\r$/, '')]
   } finally {
-    rows.close()
     input.destroy()
     stream.destroy()
   }
+}
+async function gffMetadata(file) {
+  const sequences = new Set(),
+    types = new Set()
+  scan: for await (const lines of gffLines(file, false)) {
+    for (const raw of lines) {
+      const line = raw.replace(/^\uFEFF/, '')
+      if (line.startsWith('#')) {
+        if (/^##FASTA(?:\s|$)/.test(line)) break scan
+        const definition = /^##sequence-region\s+(\S+)/.exec(line)
+        if (definition) sequences.add(definition[1])
+        continue
+      }
+      const first = line.indexOf('\t')
+      const second = line.indexOf('\t', first + 1)
+      const third = line.indexOf('\t', second + 1)
+      if (first > 0 && second > first && third !== second + 1 && second + 1 < line.length) {
+        sequences.add(line.slice(0, first))
+        types.add(line.slice(second + 1, third < 0 ? undefined : third))
+      }
+    }
+  }
+  return { sequences: [...sequences], types: [...types].sort() }
 }
 
 function gffRegion(value) {
@@ -156,23 +180,16 @@ function gffRegion(value) {
   return { sequence: sequence.trim(), start, end: end ?? null, rebase: rebase === true }
 }
 
-async function* gffFeatures(
+async function* gffBatches(
   source,
   feature,
   region,
   counts = { rows: 0, filtered: 0, outside: 0, clipped: 0 }
 ) {
-  const stream = createReadStream(source)
-  const input = compressed(source) ? stream.pipe(createGunzip()) : stream
-  if (input !== stream) stream.on('error', (error) => input.destroy(error))
-  const decoder = new TextDecoder('utf-8', { fatal: true })
-  let remainder = '',
-    embedded = false,
-    lineNumber = 0
+  let lineNumber = 0
   function transform(line) {
     lineNumber++
-    if (/^##FASTA(?:\s|$)/.test(line)) embedded = true
-    if (embedded || !line.trim() || line.startsWith('#')) return null
+    if (!line.trim() || line.startsWith('#')) return null
     const fields = line.split('\t')
     const [sequence, , type, from, to, , strand, phase, attributes = phase] = fields
     const start = Number(from),
@@ -221,33 +238,32 @@ async function* gffFeatures(
       strand: strand === '+' || strand === '-' ? strand : '.',
     }
   }
-  try {
-    for await (const chunk of input) {
-      if (embedded) continue
-      const lines = (remainder + decoder.decode(chunk, { stream: true })).split('\n')
-      remainder = lines.pop()
-      for (const line of lines) {
-        const output = transform(line.replace(/\r$/, ''))
-        if (output) yield output
-        if (embedded) break
+  for await (const lines of gffLines(source, true)) {
+    const batch = []
+    let embedded = false
+    for (const line of lines) {
+      if (/^##FASTA(?:\s|$)/.test(line)) {
+        embedded = true
+        break
       }
+      const row = transform(line)
+      if (row) batch.push(row)
     }
-    if (!embedded) {
-      const output = transform((remainder + decoder.decode()).replace(/\r$/, ''))
-      if (output) yield output
-    }
-    if (!counts.rows)
-      throw new Error(
-        region
-          ? '此染色体区间没有符合条件的注释。'
-          : feature
-            ? '找不到类型为 ' + feature + ' 的条目。'
-            : '没有可转换的注释条目。'
-      )
-  } finally {
-    input.destroy()
-    stream.destroy()
+    if (batch.length) yield batch
+    if (embedded) break
   }
+  if (!counts.rows)
+    throw new Error(
+      region
+        ? '此染色体区间没有符合条件的注释。'
+        : feature
+          ? '找不到类型为 ' + feature + ' 的条目。'
+          : '没有可转换的注释条目。'
+    )
+}
+
+async function* gffFeatures(...args) {
+  for await (const batch of gffBatches(...args)) yield* batch
 }
 
 async function gffToBed(source, destination, feature, region) {
@@ -257,11 +273,12 @@ async function gffToBed(source, destination, feature, region) {
   const counts = { rows: 0, filtered: 0, outside: 0, clipped: 0 }
   const offset = region?.rebase ? region.start - 1 : 0
   async function* toBed() {
-    for await (const row of gffFeatures(source, feature, region, counts))
-      yield (
-        [row.sequence, row.start - offset, row.end - offset, row.label, 0, row.strand].join('\t') +
-        '\n'
-      )
+    for await (const batch of gffBatches(source, feature, region, counts)) {
+      let lines = ''
+      for (const row of batch)
+        lines += [row.sequence, row.start - offset, row.end - offset, row.label, 0, row.strand].join('\t') + '\n'
+      yield lines
+    }
   }
   try {
     await pipeline(toBed(), createWriteStream(temp, { flags: 'wx' }))
@@ -295,6 +312,7 @@ module.exports = {
   pairCount,
   pairAt,
   gffToBed,
+  gffBatches,
   gffFeatures,
   gffMetadata,
   gffRegion,

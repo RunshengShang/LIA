@@ -110,7 +110,74 @@
     return [low, low + 1 + index - offset(low)]
   }
 
+  // Take one immutable snapshot for the dialog while live polling continues.
+  window.createLiaResourcePlot = (samples) => {
+    const series = [
+      ['#a44d35', 'ui.systemCpu', (sample) => sample.cpu],
+      ['#627550', 'ui.systemMemory', (sample) =>
+        sample.memoryTotal > 0 && sample.memoryUsed != null
+          ? (100 * sample.memoryUsed) / sample.memoryTotal : null],
+    ]
+    function draw(ctx, width, height) {
+      ctx.lineWidth = 1
+      ctx.strokeStyle = '#ede2d4'
+      for (const y of [1, height / 2, height - 1]) {
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        ctx.lineTo(width, y)
+        ctx.stroke()
+      }
+      for (const [color, , value] of series) {
+        ctx.strokeStyle = color
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        let started = false, drawable = false
+        samples.forEach((sample, index) => {
+          const percent = value(sample)
+          if (!Number.isFinite(percent)) {
+            started = false
+            return
+          }
+          const x = ((index + 40 - samples.length) * width) / 39
+          const y = height - (Math.max(0, Math.min(100, percent)) * (height - 3)) / 100 - 1
+          if (!started) ctx.moveTo(Math.max(0, x - 3), y)
+          started = drawable = true
+          ctx.lineTo(x, y)
+        })
+        if (drawable) ctx.stroke()
+      }
+    }
+    const frame = (legend) => ({ width: 880, height: legend ? 240 : 202 })
+    function figure(style) {
+      const { width, height } = frame(style.legend)
+      const ctx = new window.VectorSurface(width, height, style)
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, width, height)
+      ctx.fillStyle = '#222'
+      ctx.fillText(translate('ui.recentSystemCpuAndMemoryUsage'), 20, 29, 555)
+      ctx.textAlign = 'right'
+      const time = sample => new Date(sample.at).toLocaleTimeString(getLanguage(), { hour12: false })
+      ctx.fillText(time(samples[0]) + ' – ' + time(samples.at(-1)), width - 20, 29, 260)
+      for (const [text, y] of [['100%', 57], ['50%', 122], ['0%', 187]])
+        ctx.fillText(text, 48, y, 42)
+      ctx.save()
+      ctx.translate(58, 52)
+      draw(ctx, 800, 132)
+      ctx.restore()
+      ctx.textAlign = 'left'
+      if (style.legend) series.forEach(([color, key], i) => {
+        const x = 58 + i * 230
+        ctx.fillStyle = color
+        ctx.fillRect(x, 214, 18, 3)
+        ctx.fillStyle = '#222'
+        ctx.fillText(translate(key), x + 24, 219, 190)
+      })
+      return { svg: ctx.svg(), width, height }
+    }
+    return { kind: 'monitor', draw, frame, figure }
+  }
   window.createLiaUtilities = ({
+    beginExport,
     show,
     message,
     localTopology,
@@ -1649,38 +1716,11 @@
       const ctx = canvas.getContext('2d')
       const { width, height } = canvas
       ctx.clearRect(0, 0, width, height)
-      ctx.lineWidth = 1
-      ctx.strokeStyle = '#ede2d4'
-      for (const y of [1, height / 2, height - 1]) {
-        ctx.beginPath()
-        ctx.moveTo(0, y)
-        ctx.lineTo(width, y)
-        ctx.stroke()
-      }
-      for (const [color, value] of [
-        ['#a44d35', (sample) => sample.cpu],
-        ['#627550', (sample) => (100 * sample.memoryUsed) / sample.memoryTotal],
-      ]) {
-        ctx.strokeStyle = color
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        let started = false
-        samples.forEach((sample, index) => {
-          const percent = value(sample)
-          if (percent == null) {
-            started = false
-            return
-          }
-          const x = ((index + 39 - samples.length + 1) * width) / 39
-          const y = height - (Math.max(0, Math.min(100, percent)) * (height - 3)) / 100 - 1
-          if (!started) {
-            ctx.moveTo(Math.max(0, x - 3), y)
-            started = true
-          }
-          ctx.lineTo(x, y)
-        })
-        ctx.stroke()
-      }
+      window.createLiaResourcePlot(samples).draw(ctx, width, height)
+      $('batch-monitor-export').disabled = !samples.length
+    }
+    $('batch-monitor-export').onclick = () => {
+      if (resources?.samples.length) beginExport(window.createLiaResourcePlot(resources.samples))
     }
     let lastPoll = 0
     async function pollMonitor() {
@@ -1920,12 +1960,20 @@
         ? selectedSequence
         : ''
     }
+    let readingChoices
     function setAnnotation(source) {
       annotation = source
       bed = null
       gffInfo = null
       renderGffChoices()
       renderFormat()
+      readChoices()
+    }
+    // Unfiltered imports should never decompress the entire annotation twice.
+    function readChoices() {
+      const source = annotation
+      if (!source || !$('gff-advanced').open || gffInfo || readingChoices === source) return
+      readingChoices = source
       lia
         .gffMetadata(source.path)
         .then((info) => {
@@ -1934,8 +1982,14 @@
           renderGffChoices()
           renderFormat()
         })
-        .catch(report)
+        .catch((error) => {
+          if (annotation === source) report(error)
+        })
+        .finally(() => {
+          if (readingChoices === source) readingChoices = null
+        })
     }
+    $('gff-advanced').ontoggle = readChoices
     for (const id of ['gff-feature', 'gff-crop', 'gff-sequence', 'gff-rebase'])
       $(id).onchange = renderFormat
     for (const id of ['gff-custom-feature', 'gff-sequence-custom', 'gff-start', 'gff-end'])

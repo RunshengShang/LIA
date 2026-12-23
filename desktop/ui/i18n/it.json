@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "Scegliere server FASTA...",
     "ui.chromosome": "Il cromosoma",
     "ui.chromosomeDotPlot": "Il cromo",
-    "ui.chromosomeLinks": "Il cromo. link",
+    "ui.sampledDensity": "Anteprima della densità campionata",
     "ui.chromosomeName": "Nome di cromosoma",
     "ui.chromosomePairs": "Coppia di cromosomi",
     "ui.clear": "chiaro",

@@ -23,7 +23,6 @@ const {
   fastaHeader,
   pairCount,
   gffToBed,
-  gffMetadata,
   gffRegion,
 } = require('./utilities.cjs')
 const { RemoteConnection, savedProfile, publicProfile, remotePath } = require('./remote.cjs')
@@ -385,7 +384,7 @@ async function startJob(sessionId, spec, batchRun = null, serial = null) {
     for (const input of inputs) await verifyInput(input, remote)
     if (remote && inputs.some((file) => file.location !== 'server')) remote.requireTransfer()
     if (remote) spec = { ...spec, outputFormat: 'general' }
-    if (remote && spec.operation === 'normalize') throw new Error('归一化模块目前只在本机运行。')
+    if (remote && spec.operation === 'normalize') throw new Error('构链模块目前只在本机运行。')
     const selected = remote
       ? null
       : spec.operation === 'normalize'
@@ -708,7 +707,7 @@ async function showTracked(file, input = null, annotation = null) {
   const info = await fileInfo(file)
   const stat = await fs.stat(file)
   const fingerprint = [file, stat.size, stat.mtimeMs, input]
-  if (annotation) fingerprint.push('gff-model-v2', annotation)
+  if (annotation) fingerprint.push('gff-model-v3', stat.ctimeMs, annotation)
   const id = createHash('sha256').update(JSON.stringify(fingerprint)).digest('hex')
   if (!tracks.has(id))
     tracks.set(id, {
@@ -1282,9 +1281,20 @@ function utilitiesRoutes() {
     selectedGff.add(file.path)
     return file
   })
-  route('gff-metadata', (file) => {
+  const annotationMenus = new Map()
+  route('gff-metadata', async (file) => {
     if (!selectedGff.has(file)) throw new Error('请先打开注释文件。')
-    return gffMetadata(file)
+    const stat = await fs.stat(file)
+    const key = JSON.stringify([file, stat.size, stat.mtimeMs, stat.ctimeMs])
+    if (!annotationMenus.has(key)) {
+      const result = trackRequest('metadata', { file }).catch((error) => {
+        annotationMenus.delete(key)
+        throw error
+      })
+      annotationMenus.set(key, result)
+      if (annotationMenus.size > 8) annotationMenus.delete(annotationMenus.keys().next().value)
+    }
+    return annotationMenus.get(key)
   })
   function annotationOptions(file, feature, range) {
     if (
@@ -1948,9 +1958,9 @@ function routes() {
     const job = findJob(id)
     if (job.remote) throw new Error('只能导出本机任务的命令。')
     if ([downstreamS93.id, downstreamS93.legacyId].includes(job.projectionEngineId))
-      throw Error('LIA Adaptive 下游暂不支持导出重跑命令。')
+      throw Error('LIA Adaptive 构链暂不支持导出重跑命令。')
     if (job.projectionEngineId === 'ucsc-rbest')
-      throw new Error('UCSC 归一化尚不支持导出重跑命令。')
+      throw new Error('UCSC 构链尚不支持导出重跑命令。')
     const linux = ['linux', 'darwin'].includes(process.platform)
     const picked = await dialog.showSaveDialog(window, {
       defaultPath: 'LIA1.0.0-' + id.slice(0, 8) + (linux ? '.sh' : '.ps1'),
@@ -2098,7 +2108,7 @@ function routes() {
   })
   route('comparison-query', async (id, action, region) => {
     const entry = comparisons.get(id)
-    if (!entry || !['atlas', 'region', 'detail', 'pairs', 'identity'].includes(action))
+    if (!entry || !['atlas', 'region', 'detail', 'pairs', 'identity', 'plot'].includes(action))
       throw new Error('无法读取该比较视图')
     if (action === 'atlas') return comparisonWorker(action, entry, region).result
     if (action !== 'identity')
@@ -2113,77 +2123,61 @@ function routes() {
       if (identityTasks.get(id) === task) identityTasks.delete(id)
     }
   })
-  route('comparison-export', async ({ type, data, width, height }) => {
-    if (!['png', 'svg', 'pdf'].includes(type) || typeof data !== 'string' || data.length > 25000000)
+  // The renderer can request named faces only, never an arbitrary file path.
+  const plotFonts = new Map([
+    ['Microsoft YaHei', ['msyh.ttc', 'MicrosoftYaHei']],
+    ['Arial', ['arial.ttf']],
+    ['Segoe UI', ['segoeui.ttf']],
+    ['Times New Roman', ['times.ttf']],
+    ['Georgia', ['georgia.ttf']],
+    ['Nirmala UI', ['Nirmala.ttc', 'NirmalaUI']],
+    ['Malgun Gothic', ['malgun.ttf']],
+    ['Meiryo', ['meiryo.ttc', 'Meiryo']],
+    ['SimSun', ['simsun.ttc', 'SimSun']],
+    ['Segoe UI Symbol', ['seguisym.ttf']],
+    ['Myanmar Text', ['mmrtext.ttf']],
+    ['Ebrima', ['ebrima.ttf']],
+  ])
+  route('plot-font', async family => {
+    if (process.platform !== 'win32' || !plotFonts.has(family)) return null
+    const [name, face] = plotFonts.get(family)
+    const file = path.join(process.env.SystemRoot || 'C:\\Windows', 'Fonts', name)
+    const bytes = await fs.readFile(file).catch(() => null)
+    return bytes ? { bytes, face } : null
+  })
+  route('comparison-export', async ({ type, data, assembly, monitor }) => {
+    if (!['png', 'svg', 'pdf'].includes(type) || !data || data.length > 128 * 1024 * 1024)
       throw new Error('导出数据无效或过大')
-    if (type === 'png' && !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data))
-      throw new Error('PNG 内容无效')
-    if (type !== 'png') {
+    if (type === 'pdf') {
+      if (!(data instanceof Uint8Array) || Buffer.from(data.subarray(0, 5)).toString() !== '%PDF-')
+        throw new Error('PDF 内容无效')
+    } else if (typeof data !== 'string') throw new Error('导出数据无效或过大')
+    else if (type === 'png') {
+      if (!data.startsWith('data:image/png;base64,') || /[^A-Za-z0-9+/=]/.test(data.slice(22)))
+        throw new Error('PNG 内容无效')
+    } else {
       const allowed = new Set(['svg', 'defs', 'clipPath', 'g', 'rect', 'path', 'text'])
       if (
         !data.startsWith('<svg ') ||
         !data.endsWith('</svg>') ||
-        [...data.matchAll(/<\/?([a-zA-Z-]+)/g)].some((m) => !allowed.has(m[1])) ||
-        /(?:href|src|on[a-z]+)\s*=|<\!|<\?/i.test(data)
-      )
-        throw new Error('SVG 内容无效')
+        /<[^>]*\s(?:[a-z]+:)?(?:href|src|on[a-z]+)\s*=|<!|<\?/i.test(data)
+      ) throw new Error('SVG 内容无效')
+      for (const match of data.matchAll(/<\/?([a-zA-Z-]+)/g))
+        if (!allowed.has(match[1])) throw new Error('SVG 内容无效')
     }
     const choice = await dialog.showSaveDialog(window, {
-      defaultPath: 'LIA-comparison.' + type,
+      defaultPath: (monitor ? 'LIA-resources.' : assembly ? 'LIA-assembly.' : 'LIA-comparison.') + type,
       filters: [{ name: type.toUpperCase(), extensions: [type] }],
     })
     if (choice.canceled) return false
-    if (type === 'png') await fs.writeFile(choice.filePath, Buffer.from(data.slice(22), 'base64'))
-    else if (type === 'svg') await fs.writeFile(choice.filePath, data, 'utf8')
-    else {
-      if (
-        !Number.isFinite(width) ||
-        !Number.isFinite(height) ||
-        width < 100 ||
-        height < 100 ||
-        width > 4000 ||
-        height > 4000
-      )
-        throw new Error('PDF 页面尺寸无效')
-      const scratch = await fs.mkdtemp(path.join(app.getPath('temp'), 'lia-vector-'))
-      const print = new BrowserWindow({
-        show: false,
-        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
-      })
-      try {
-        const file = path.join(scratch, 'plot.html')
-        const css =
-          '@page{size:' +
-          Math.ceil(width) +
-          'px ' +
-          Math.ceil(height) +
-          'px;margin:0}html,body{margin:0;padding:0}svg{display:block}'
-        await fs.writeFile(
-          file,
-          '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>' +
-            css +
-            '</style>' +
-            data,
-          'utf8'
-        )
-        await print.loadFile(file)
-        await fs.writeFile(
-          choice.filePath,
-          await print.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true })
-        )
-      } finally {
-        print.destroy()
-        await fs.rm(path.join(scratch, 'plot.html'), { force: true })
-        await fs.rmdir(scratch)
-      }
-    }
+    await fs.writeFile(choice.filePath, type === 'png' ? Buffer.from(data.slice(22), 'base64') : data)
     return true
   })
   route('index-track', async ({ jobId, file }) => {
     if (jobId) {
       const job = findJob(jobId)
       if (job.state !== 'done' || job.operation !== 'normalize')
-        throw new Error('这次任务尚无归一化结果')
+        throw new Error('这次任务尚无比对链结果')
       return showTracked(jobResults.artifactPath(job, 'primary-edges.tsv'), job.query.path)
     }
     if (!file || !selectedTracks.has(file)) throw new Error('请先通过文件选择窗口选取轨道')

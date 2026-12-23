@@ -170,7 +170,6 @@ window.createLiaViewer = (() => {
       t,
       scope,
       crop,
-      linkRange,
       region,
       pairs,
       selected = null,
@@ -213,6 +212,7 @@ window.createLiaViewer = (() => {
       gesture = null,
       brush = null,
       atlasToken = 0,
+      atlasPending = false,
       operationViewEpoch = 0,
       regionScope = null
     let viewportFrame = 0,
@@ -361,7 +361,44 @@ window.createLiaViewer = (() => {
       open(demo.meta, demo.overview)
     }
     const vectorDialog = $('vector-dialog')
+    // The batch monitor can open this dialog while the entire browser tab is hidden.
+    document.body.append(vectorDialog)
+    let customPlot = null
+    let exportId = 0
+    let loadedVersion = -1
+    function beginExport(plot = null) {
+      customPlot = plot
+      const sampled = !plot && (which === 'atlas'
+        ? meta.blocks > overview.longest.length && overview.density.length
+        : which === 'pair' && region?.bins?.length)
+      $('vector-preview-option').hidden = !sampled
+      $('vector-preview').checked = false
+      $('vector-status').hidden = true
+      $('save-vector').disabled = false
+      updatePngDimensions()
+      vectorDialog.showModal()
+    }
+    vectorDialog.addEventListener('close', () => {
+      exportId++
+      customPlot = null
+    })
+    async function plotForExport() {
+      if (which !== 'atlas' && which !== 'pair') return null
+      const whole = which === 'atlas'
+      if ($('vector-preview').checked) return { preview: true }
+      if (meta.id === 'demo' || (whole ? meta.blocks === overview.longest.length : region?.rows))
+        return { preview: false }
+      const request = whole ? { ...crop, whole } : { ...scope, q: q.id, t: t.id }
+      const result = await lia.comparisonQuery(meta.id, 'plot', {
+        ...request, min: minimum(), strand: strand(),
+      })
+      if (result.overflow)
+        throw new Error(translate('desktop.exportDataIsInvalidOrTooLarge') + ' · ' +
+          translate('ui.zoomIn') + ' / ' + translate('ui.filterByLength') + ' / ' + translate('ui.sampledDensity'))
+      return result
+    }
     function exportFrame(legend) {
+      if (customPlot) return customPlot.frame(legend)
       const plotWidth = canvas.clientWidth,
         plotHeight = canvas.clientHeight,
         footer = legend ? 24 : 0
@@ -395,9 +432,7 @@ window.createLiaViewer = (() => {
     for (const id of ['vector-type', 'png-scale', 'vector-legend'])
       $(id).onchange = updatePngDimensions
     $('export-view').onclick = () => {
-      if (!meta) return
-      updatePngDimensions()
-      vectorDialog.showModal()
+      if (meta) beginExport()
     }
     $('save-vector').onclick = async () => {
       const type = $('vector-type').value.toLowerCase()
@@ -407,18 +442,38 @@ window.createLiaViewer = (() => {
         width: clamp(Number($('vector-width').value) || 1, 0.3, 4),
         legend: $('vector-legend').checked,
       }
-      vectorDialog.close()
+      const id = ++exportId
+      const current = () => vectorDialog.open && exportId === id
+      const plot = customPlot
+      $('save-vector').disabled = true
+      $('vector-status').hidden = false
+      setText($('vector-status'), translate('comparison.loadingCurrentView'))
       try {
-        const { svg, width, height } = figure(style)
-        const data =
-          type === 'png' ? await rasterize(svg, width, height, Number($('png-scale').value)) : svg
-        if (await lia.comparisonExport({ type, data, width, height }))
+        const geometry = plot ? null : await plotForExport()
+        if (!current()) return
+        if (!plot && loci.has(which) && loadedVersion !== version)
+          throw new Error(translate('comparison.loadingCurrentView'))
+        const { svg, width, height } = plot ? plot.figure(style) : figure(style, geometry)
+        const data = type === 'png'
+          ? await rasterize(svg, width, height, Number($('png-scale').value))
+          : type === 'pdf' ? await window.liaVectorPdf(svg) : svg
+        if (!current()) return
+        const saved = await lia.comparisonExport({
+          type, data, width, height, assembly: plot?.kind === 'assembly', monitor: plot?.kind === 'monitor',
+        })
+        if (!current()) return
+        $('vector-status').hidden = true
+        if (saved) {
+          vectorDialog.close()
           message(translate('comparison.comparisonFigureExported'))
+        }
       } catch (e) {
-        message(e.message)
+        if (current()) setText($('vector-status'), e.message)
+      } finally {
+        if (current()) $('save-vector').disabled = false
       }
     }
-    function figure(style) {
+    function figure(style, geometry) {
       const { plotWidth, plotHeight, x, y, width, height } = exportFrame(style.legend)
       const previous = { ctx, geo, hits }
       const vector = new window.VectorSurface(width, height, style)
@@ -429,23 +484,25 @@ window.createLiaViewer = (() => {
         ctx.fillRect(0, 0, width, height)
         ctx.save()
         ctx.translate(-x, -y)
-        if (which === 'links') network(plotWidth, plotHeight)
-        else if (which === 'tracks') tracks(plotWidth, plotHeight)
+        if (which === 'tracks') tracks(plotWidth, plotHeight)
         else if (which === 'identity') identityChart(plotWidth, plotHeight)
-        else dot(plotWidth, plotHeight)
+        else dot(plotWidth, plotHeight, geometry)
         ctx.restore()
         ctx.font = '11px sans-serif'
         if (style.legend && which === 'identity') {
           ctx.fillStyle = '#423022'
           ctx.font = '11px sans-serif'
           if (identity?.kind === 'exact') {
+            const keys = peakLegendKeys()
+            const span = (width - 26) / keys.length
             let x = 13
-            for (const key of peakLegendKeys()) {
+            for (const key of keys) {
+              const text = translate(peakLabels[key])
               ctx.fillStyle = peakColors[key]
               ctx.fillRect(x, height - 19, 12, 7)
               ctx.fillStyle = '#423022'
-              ctx.fillText(translate(peakLabels[key]), x + 16, height - 12)
-              x += 96
+              ctx.fillText(text, x + 16, height - 12, span - 25)
+              x += Math.min(span, ctx.measureText(text).width + 36)
             }
           } else
             ctx.fillText(
@@ -453,41 +510,31 @@ window.createLiaViewer = (() => {
                 ? translate('comparison.blockAverageIdentity')
                 : translate('comparison.noDisplayableIdentityData'),
               13,
-              height - 12
+              height - 12,
+              width - 26
             )
         } else if (style.legend) {
           const y = height - 12
-          for (const [i, direction] of [
-            [0, 1],
-            [1, -1],
-          ]) {
-            const x = 13 + i * 86
+          const sides = which === 'tracks' ? ['query', 'target'].filter(side => beds[side]) : []
+          const span = (width - 26) / (2 + sides.length)
+          let x = 13
+          function keyLabel(text) {
+            ctx.fillStyle = '#423022'
+            ctx.fillText(text, x + 16, y, span - 25)
+            x += Math.min(span, ctx.measureText(text).width + 36)
+          }
+          for (const direction of [1, -1]) {
             ctx.strokeStyle = directionColor(direction)
             ctx.lineWidth = 2
             ctx.setLineDash(direction < 0 ? palette().dash : [])
             line(x, y - 3, x + 12, y - 3)
-            ctx.fillStyle = '#423022'
-            ctx.fillText(
-              direction > 0 ? translate('ui.forward') : translate('ui.reverse'),
-              x + 16,
-              y
-            )
+            keyLabel(translate(direction > 0 ? 'ui.forward' : 'ui.reverse'))
           }
-          if (which === 'tracks')
-            for (const [i, side] of ['query', 'target'].entries()) {
-              if (!beds[side]) continue
-              const x = 185 + i * 100
-              ctx.fillStyle = bedColors[side]
-              ctx.fillRect(x, y - 7, 11, 6)
-              ctx.fillStyle = '#423022'
-              ctx.fillText(
-                side === 'query'
-                  ? translate('comparison.queryBed')
-                  : translate('comparison.targetBed'),
-                x + 16,
-                y
-              )
-            }
+          for (const side of sides) {
+            ctx.fillStyle = bedColors[side]
+            ctx.fillRect(x, y - 7, 11, 6)
+            keyLabel(trackLabel(side))
+          }
         }
         return { svg: vector.svg(), width, height }
       } finally {
@@ -694,7 +741,7 @@ window.createLiaViewer = (() => {
           ' · ' +
           {
             raw: translate('comparison.rawAlignment'),
-            projection: translate('ui.normalize'),
+            projection: translate('comparison.normalized').replace(/\s*·\s*$/, ''),
             external:
               data.run?.engine === 'UCSC best-chain'
                 ? 'UCSC best-chain'
@@ -745,6 +792,7 @@ window.createLiaViewer = (() => {
       overview = atlas
       wholeOriginal = atlas
       atlasToken++
+      atlasPending = false
       $('length-enabled').checked = false
       q = null
       t = null
@@ -761,7 +809,6 @@ window.createLiaViewer = (() => {
       $('visit-batch').hidden = !data.run?.batchId
       $('open-query-assembly').hidden = data.kind === 'demo'
       crop = wholeRange()
-      linkRange = wholeRange()
       $('track-empty').hidden = true
       $('track-data').hidden = false
       renderSummary(data)
@@ -802,23 +849,6 @@ window.createLiaViewer = (() => {
     }
     function wholeRange() {
       return { a: 0, b: meta.totals[0], c: 0, d: meta.totals[1] }
-    }
-    function linkPairs() {
-      const { a, b, c, d } = linkRange,
-        S = strand()
-      return overview.pairs
-        .filter((pair) => {
-          if ((S === 1 && !pair.plus) || (S === -1 && !pair.minus)) return false
-          const qSeq = atId('query', pair.q),
-            tSeq = atId('target', pair.t)
-          return (
-            qSeq.offset < b &&
-            qSeq.offset + qSeq.length > a &&
-            tSeq.offset < d &&
-            tSeq.offset + tSeq.length > c
-          )
-        })
-        .slice(0, 100)
     }
     function choose(a, b, view = 'tracks', range) {
       if (q !== a || t !== b) {
@@ -872,11 +902,16 @@ window.createLiaViewer = (() => {
       $('comparison-orientation-legend').hidden = which === 'identity'
       $('identity-legend').hidden = which !== 'identity'
       $('orientation-style').hidden = which === 'identity' || !palette().dash.length
-      for (const b of document.querySelectorAll('[data-compare-mode]')) {
-        const active = b.dataset.compareMode === which
-        b.setAttribute('aria-pressed', String(active))
+      $('track-identity').hidden = which !== 'tracks' && which !== 'identity'
+      $('track-identity').setAttribute('aria-pressed', String(which === 'identity'))
+      for (const b of tabs) {
+        const active = b.dataset.compareMode === (which === 'identity' ? 'tracks' : which)
+        b.setAttribute('aria-selected', String(active))
+        b.tabIndex = active ? 0 : -1
         if (active) {
-          const key = which === 'atlas' ? 'ui.wholeGenomeComparisonPlotDragToSelect' : b.dataset.i18n
+          $('compare-panel').setAttribute('aria-labelledby', b.id)
+          const key = which === 'atlas' ? 'ui.wholeGenomeComparisonPlotDragToSelect' :
+            which === 'identity' ? 'ui.localSimilarity' : b.dataset.i18n
           canvas.dataset.i18nAriaLabel = key
           canvas.setAttribute('aria-label', translate(key))
         }
@@ -899,19 +934,26 @@ window.createLiaViewer = (() => {
       draw()
     }
     function renderWholeStatus() {
-      setStatus(
-        which === 'atlas'
-          ? translate('comparison.genomeWideBinsMajorBlocksOverlaid')
-          : translate(
-              'comparison.showingPairsQueryTarget',
-              fmt(linkPairs().length),
-              units(linkRange.b - linkRange.a),
-              units(linkRange.d - linkRange.c)
-            )
-      )
+      $('export-view').disabled = atlasPending
+      setStatus(translate(atlasPending ? 'comparison.updatingLengthFilter' : 'comparison.genomeWideBinsMajorBlocksOverlaid'))
     }
-    for (const b of document.querySelectorAll('[data-compare-mode]'))
-      b.onclick = () => mode(b.dataset.compareMode)
+    const tabs = Array.from(document.querySelectorAll('[data-compare-mode]'))
+    for (const [i, button] of tabs.entries()) {
+      button.onclick = () => mode(button.dataset.compareMode)
+      button.onkeydown = (event) => {
+        const next = {
+          ArrowRight: (i + 1) % tabs.length,
+          ArrowLeft: (i + tabs.length - 1) % tabs.length,
+          Home: 0,
+          End: tabs.length - 1,
+        }[event.key]
+        if (next === undefined || event.altKey || event.ctrlKey || event.metaKey) return
+        event.preventDefault()
+        tabs[next].focus()
+        tabs[next].click()
+      }
+    }
+    $('track-identity').onclick = () => mode(which === 'identity' ? 'tracks' : 'identity')
     $('identity-window').onchange = () => {
       if (which === 'identity') fetchRegion()
     }
@@ -949,7 +991,7 @@ window.createLiaViewer = (() => {
     let inspectorContext = null
     function inspector() {
       const local = loci.has(which)
-      const all = which === 'links' ? linkPairs() : (local && pairs) || overview.pairs
+      const all = (local && pairs) || overview.pairs
       const filterEl = $('pair-filter')
       filterEl.hidden = all.length <= 10
       const term = filterEl.hidden ? '' : filterEl.value.trim().toLowerCase()
@@ -1030,6 +1072,7 @@ window.createLiaViewer = (() => {
     $('pair-filter').oninput = inspector
     async function fetchRegion() {
       if (!loci.has(which) || !scope) return
+      $('export-view').disabled = true
       const id = ++version,
         data = meta,
         shortIdentity = which === 'identity',
@@ -1123,6 +1166,8 @@ window.createLiaViewer = (() => {
           classes(),
         ])
         if (id !== version) return
+        loadedVersion = id
+        $('export-view').disabled = false
         region = dataRows
         regionScope = r
         pairs = rel
@@ -1198,6 +1243,7 @@ window.createLiaViewer = (() => {
         [c, d] = bounds(r.c, r.d, t.length)
       scope = { a, b, c, d }
       version++
+      $('export-view').disabled = true
       clearTimeout(timer)
       if (fetch) {
         if (viewportFrame) cancelAnimationFrame(viewportFrame)
@@ -1242,35 +1288,27 @@ window.createLiaViewer = (() => {
     $('in').onclick = () => zoom(0.5)
     $('full-pair').onclick = () => choose(q, t, which)
     $('overview').onclick = () => {
-      if (which === 'links') {
-        linkRange = wholeRange()
-        mode('links')
-      } else {
-        crop = wholeRange()
-        draw()
-      }
+      crop = wholeRange()
+      draw()
     }
     $('compare-q').onchange = (e) => choose(atId('query', +e.target.value), t, which)
     $('compare-t').onchange = (e) => choose(q, atId('target', +e.target.value), which)
     $('plot-strand').onchange = () =>
-      loci.has(which) ? fetchRegion() : which === 'links' ? mode('links') : draw()
+      loci.has(which) ? fetchRegion() : draw()
     async function updateLengthFilter() {
       if (!meta) return
       const id = ++atlasToken,
         value = minimum(),
         data = meta
+      atlasPending = Boolean(value)
       if (loci.has(which)) fetchRegion()
+      else renderWholeStatus()
       if (!value) {
         overview = wholeOriginal
-        if (which === 'links') mode('links')
-        else {
-          inspector()
-          draw()
-        }
+        inspector()
+        draw()
         return
       }
-      if (!loci.has(which))
-        setText($('region-status'), translate('comparison.updatingLengthFilter'))
       try {
         const filtered =
           data.id === 'demo'
@@ -1278,9 +1316,20 @@ window.createLiaViewer = (() => {
             : await lia.comparisonQuery(data.id, 'atlas', { min: value })
         if (id !== atlasToken || meta !== data) return
         overview = filtered
-        if (!loci.has(which)) mode(which)
       } catch (e) {
-        if (id === atlasToken) message(e.message)
+        if (id !== atlasToken || meta !== data) return
+        $('length-enabled').checked = false
+        overview = wholeOriginal
+        if (loci.has(which)) fetchRegion()
+        message(e.message)
+      }
+      // Refresh the data in place. A threshold edit must keep the options
+      // panel open and must not reset a user's selection or change tabs.
+      atlasPending = false
+      if (!loci.has(which)) {
+        renderWholeStatus()
+        inspector()
+        draw()
       }
     }
     $('length-enabled').onchange = updateLengthFilter
@@ -1337,6 +1386,13 @@ window.createLiaViewer = (() => {
       }
     }
     const bedButtons = { query: $('add-bed'), target: $('add-target-bed') }
+    function trackLabel(side) {
+      const track = beds[side]
+      if (!track?.index.features)
+        return translate(side === 'query' ? 'comparison.queryBed' : 'comparison.targetBed')
+      const format = /\.gtf(?:\.gz)?$/i.test(track.name) ? 'GTF' : 'GFF'
+      return translate(side === 'query' ? 'comparison.query' : 'comparison.target', format)
+    }
     function updateBedButtons() {
       for (const [side, button] of Object.entries(bedButtons)) {
         const label = side === 'query' ? translate('ui.querySide') : translate('ui.targetSide')
@@ -1470,6 +1526,11 @@ window.createLiaViewer = (() => {
       if (maxWidth) ctx.fillText(value, x, y, maxWidth)
       else ctx.fillText(value, x, y)
     }
+    function tickLabel(value, x, y, left, right) {
+      const maxWidth = Math.min(76, right - left)
+      const half = Math.min(maxWidth, ctx.measureText(value).width) / 2
+      label(value, clamp(x, left + half, right - half), y, 'center', maxWidth)
+    }
     function ticks(a, b, steps) {
       const k = 10 ** Math.floor(Math.log10((b - a) / steps))
       const step = Math.max(1, k * ([1, 2, 5, 10].find((z) => z * k >= (b - a) / steps) || 10)),
@@ -1502,7 +1563,7 @@ window.createLiaViewer = (() => {
       variants.set(key, image)
       return image
     }
-    function dot(w, h) {
+    function dot(w, h, geometry) {
       const whole = which === 'atlas',
         r = whole ? crop : scope
       const x0 = 112,
@@ -1542,9 +1603,10 @@ window.createLiaViewer = (() => {
         for (const s of meta.query) {
           if (s.offset + s.length <= r.a || s.offset >= r.b) continue
           const x = (X(Math.max(s.offset, r.a)) + X(Math.min(s.offset + s.length, r.b))) / 2
-          if (x - xPrev >= 65) {
-            label(short(s.name), x, y1 + 15, 'center', 60)
-            xPrev = x
+          const labelX = Math.min(w - 36, x)
+          if (labelX - xPrev >= 72) {
+            label(s.name.length <= 12 ? s.name : short(s.name), labelX, y1 + 15, 'center', 68)
+            xPrev = labelX
           }
         }
         clipped(yLabelLeft, 0, yLabelWidth, y1 + 10, () => {
@@ -1562,7 +1624,7 @@ window.createLiaViewer = (() => {
         ctx.strokeStyle = ctx.isVector ? '#dddddd' : colors.grid || '#eee6d9'
         for (const u of ticks(r.a, r.b, Math.max(2, (x1 - x0) / 100))) {
           line(X(u), y0, X(u), y1)
-          label(tick(u, r.b - r.a), X(u), y1 + 15)
+          tickLabel(tick(u, r.b - r.a), X(u), y1 + 15, x0 - 38, w - 4)
         }
         for (const u of ticks(r.c, r.d, Math.max(2, (y1 - y0) / 55))) {
           line(x0, Y(u), x1, Y(u))
@@ -1581,7 +1643,7 @@ window.createLiaViewer = (() => {
             ? region?.bins
             : null
         const grid = whole ? overview.grid : region?.grid
-        if (bins?.length && $('show-density').checked) {
+        if (bins?.length && (geometry ? geometry.preview : $('show-density').checked)) {
           const loX = whole ? 0 : r.a,
             hiX = whole ? meta.totals[0] : r.b
           const loY = whole ? 0 : r.c,
@@ -1597,39 +1659,70 @@ window.createLiaViewer = (() => {
             ctx.restore()
           }
         }
-        const blocks = whole ? overview.longest : region?.rows || region?.top
-        for (const b of blocks || []) {
-          if ((S && S !== b.s) || !matches(b)) continue
-          const u = whole ? atId('query', b.q).offset : 0,
-            v = whole ? atId('target', b.t).offset : 0
-          if (b.b + u <= r.a || b.a + u >= r.b || b.d + v <= r.c || b.c + v >= r.d) continue
-          const [A, B, C, D] = [
-            X(b.a + u),
-            Y((b.s > 0 ? b.c : b.d) + v),
-            X(b.b + u),
-            Y((b.s > 0 ? b.d : b.c) + v),
-          ]
-          ctx.strokeStyle =
-            selected?.id === b.id && !whole ? '#7f5a28' : color(b.s, whole ? 0.68 : 0.8)
-          if (palette().dash.length) ctx.setLineDash(b.s < 0 ? palette().dash : [])
-          ctx.lineWidth = selected?.id === b.id && !whole ? 2.5 : 1.05
-          line(A, B, C, D)
-          if (!whole)
-            hits.push({
-              x0: Math.min(A, C),
-              x1: Math.max(A, C),
-              y0: Math.min(B, D),
-              y1: Math.max(B, D),
-              line: [A, B, C, D],
-              block: b,
-            })
+        // Short records are round-capped strokes at their actual coordinates,
+        // not rectangles at a density-bin midpoint. Batch like styles in SVG.
+        ctx.lineCap = 'round'
+        const total = geometry?.count ?? (whole ? overview.longest.length : region?.count)
+        const thickness = total > 80000 ? 0.78 : total > 10000 ? 1.04 : 1.38
+        const batches = new Map()
+        function flush(batch) {
+          if (!batch.lines.length) return
+          ctx.strokeStyle = batch.color
+          ctx.lineWidth = batch.width
+          ctx.setLineDash(batch.dash)
+          ctx.beginPath()
+          for (const [a, b, c, d] of batch.lines) {
+            ctx.moveTo(a, b)
+            ctx.lineTo(c, d)
+          }
+          ctx.stroke()
+          batch.lines.length = 0
         }
+        function segment(id, a, b, c, d, s, record) {
+          if (b <= r.a || a >= r.b || d <= r.c || c >= r.d) return
+          const A = X(a), B = Y(s > 0 ? c : d), C = X(b), D = Y(s > 0 ? d : c)
+          const active = !whole && selected?.id === id
+          const stroke = active ? '#7f5a28' : color(s, whole ? 0.75 : 0.8)
+          const dash = s < 0 ? palette().dash : []
+          const width = active ? 2.5 : thickness
+          if (ctx.isVector) {
+            const key = active ? 0 : s
+            if (!batches.has(key)) batches.set(key, { color: stroke, width, dash, lines: [] })
+            const batch = batches.get(key)
+            batch.lines.push([A, B, C, D])
+            if (batch.lines.length === 512) flush(batch)
+          } else {
+            ctx.strokeStyle = stroke
+            ctx.lineWidth = width
+            if (palette().dash.length) ctx.setLineDash(dash)
+            line(A, B, C, D)
+            if (!whole) hits.push({
+              x0: Math.min(A, C), x1: Math.max(A, C),
+              y0: Math.min(B, D), y1: Math.max(B, D),
+              line: [A, B, C, D], block: record,
+            })
+          }
+        }
+        if (geometry?.chunks) {
+          for (const chunk of geometry.chunks)
+            for (let i = 0; i < chunk.length; i += 6)
+              segment(chunk[i], chunk[i + 1], chunk[i + 2], chunk[i + 3], chunk[i + 4], chunk[i + 5])
+        } else {
+          const blocks = whole ? overview.longest : region?.rows || region?.top
+          for (const b of blocks || []) {
+            if ((S && S !== b.s) || !matches(b)) continue
+            const u = whole ? atId('query', b.q).offset : 0,
+              v = whole ? atId('target', b.t).offset : 0
+            segment(b.id, b.a + u, b.b + u, b.c + v, b.d + v, b.s, b)
+          }
+        }
+        for (const batch of batches.values()) flush(batch)
       })
       ctx.lineWidth = 1
       ctx.strokeStyle = ctx.isVector ? '#b6b6b6' : colors.border || '#bba98e'
       ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0)
       ctx.font = '12px "Microsoft YaHei UI",sans-serif'
-      label(whole ? assemblyName(meta, 'query') : q.name, (x0 + x1) / 2, h - 9)
+      label(whole ? assemblyName(meta, 'query') : q.name, (x0 + x1) / 2, h - 9, 'center', x1 - x0)
       clipped(0, y0, yTitleRight, y1 - y0, () => {
         ctx.translate(27, (y0 + y1) / 2)
         ctx.rotate(-Math.PI / 2)
@@ -1642,92 +1735,6 @@ window.createLiaViewer = (() => {
           (x0 + x1) / 2,
           (y0 + y1) / 2
         )
-      }
-    }
-    function network(w, h) {
-      const x0 = 37,
-        x1 = w - 25,
-        y0 = 55,
-        y1 = h - 60,
-        start = y0 + 9,
-        rise = (y1 - start) / 3
-      const colors = palette()
-      geo = { x0, x1, y0, y1, whole: true, links: true, r: linkRange }
-      const limits = [
-        [linkRange.a, linkRange.b],
-        [linkRange.c, linkRange.d],
-      ]
-      const X = (v, axis) => {
-        const [lo, hi] = limits[axis]
-        return x0 + ((x1 - x0) * (v - lo)) / (hi - lo)
-      }
-      const visible = linkPairs(),
-        max = visible[0]?.weight || 1,
-        S = strand()
-      const center = (sequence, axis) => {
-        const [lo, hi] = limits[axis]
-        return X(
-          (Math.max(lo, sequence.offset) + Math.min(hi, sequence.offset + sequence.length)) / 2,
-          axis
-        )
-      }
-      for (const pair of visible.reverse()) {
-        const a = atId('query', pair.q),
-          b = atId('target', pair.t)
-        const A = center(a, 0),
-          B = center(b, 1)
-        const f = Math.sqrt(pair.weight / max)
-        const direction = S || (pair.plus >= pair.minus ? 1 : -1)
-        ctx.strokeStyle = color(direction, 0.26 + 0.35 * f)
-        ctx.lineWidth = 1.5
-        ctx.setLineDash(direction < 0 ? colors.dash : [])
-        ctx.beginPath()
-        ctx.moveTo(A, start)
-        ctx.bezierCurveTo(A, start + rise, B, y1 - rise, B, y1)
-        ctx.stroke()
-        hits.push({
-          x0: Math.min(A, B),
-          x1: Math.max(A, B),
-          y0: start,
-          y1,
-          link: [A, B, start, y1],
-          q: a,
-          t: b,
-        })
-      }
-      for (const [side, i, y] of [
-        ['query', 0, y0],
-        ['target', 1, y1],
-      ]) {
-        const [lo, hi] = limits[i]
-        ctx.font = '12px "Microsoft YaHei UI",sans-serif'
-        label(assemblyName(meta, i ? 'target' : 'query'), x0, y + (i ? 42 : -26), 'left')
-        label(
-          fmt(Math.floor(lo) + 1) + ' – ' + fmt(Math.ceil(hi)) + ' bp',
-          x1,
-          y + (i ? 42 : -26),
-          'right'
-        )
-        ctx.font = '10px Consolas'
-        let prev = -Infinity
-        for (const [rank, s] of meta[side].entries()) {
-          if (s.offset >= hi || s.offset + s.length <= lo) continue
-          const a = X(Math.max(lo, s.offset), i),
-            b = X(Math.min(hi, s.offset + s.length), i),
-            m = (a + b) / 2
-          ctx.fillStyle = ctx.isVector
-            ? rank % 2
-              ? '#999999'
-              : '#bbbbbb'
-            : rank % 2
-              ? colors.border || '#b39c85'
-              : colors.bar || '#d6c0a2'
-          ctx.fillRect(a, y, Math.max(1, b - a - 1), 9)
-          if (m - prev >= 65) {
-            label(short(s.name), m, y + (i ? 26 : -7), 'center', 60)
-            prev = m
-          }
-        }
       }
     }
     function trackAxes(w, h) {
@@ -1757,7 +1764,7 @@ window.createLiaViewer = (() => {
           const x = project(u)
           line(x, y, x, y + 4)
           const unitsLabel = b - a >= 2e6 ? tick(u, b - a) : fmt(u + 1) + ' bp'
-          label(unitsLabel, x, y === yt ? y + 16 : y - 6)
+          tickLabel(unitsLabel, x, y === yt ? y + 16 : y - 6, x0 - 12, x1 + 6)
         }
         ctx.font = '11px "Microsoft YaHei UI",sans-serif'
         label(name, 9, y + 5, 'left', x0 - 18)
@@ -1782,9 +1789,19 @@ window.createLiaViewer = (() => {
         ctx.bezierCurveTo(first, Ymid, A, Ymid, A, yq + 13)
         ctx.closePath()
         ctx.fill()
-        if (palette().dash.length && hit && opacity > 0.14) {
+        // Preserve the true widths at both ends. Give tapered ribbons a
+        // visible centre stroke without inflating either genomic interval.
+        if (Math.min(B - A, D - C) < 1.6) {
+          ctx.strokeStyle = color(b.s, Math.min(0.65, opacity + 0.12))
+          ctx.lineWidth = 1.15
+          ctx.setLineDash(b.s < 0 ? palette().dash : [])
+          ctx.beginPath()
+          ctx.moveTo((A + B) / 2, yq + 13)
+          ctx.bezierCurveTo((A + B) / 2, Ymid, (C + D) / 2, Ymid, (C + D) / 2, yt - 13)
+          ctx.stroke()
+        } else if (palette().dash.length && hit && opacity > 0.14) {
           ctx.strokeStyle = color(b.s, 0.54)
-          ctx.lineWidth = 0.7
+          ctx.lineWidth = 1.0
           ctx.setLineDash(b.s < 0 ? palette().dash : [])
           ctx.stroke()
         }
@@ -1808,7 +1825,10 @@ window.createLiaViewer = (() => {
             : blocks
         for (const b of displayed) {
           const active = selected?.id === b.id
-          ribbon(b, b.chain != null ? (active ? 0.18 : 0.055) : active ? 0.65 : 0.25, true)
+          const dense = displayed.length > 250
+          const alpha = b.chain != null ? (active ? 0.38 : dense ? 0.12 : 0.20) :
+            active ? 0.68 : dense ? 0.22 : 0.33
+          ribbon(b, alpha, true)
         }
         for (const [side, project, y] of [
           ['query', X, yq - 24],
@@ -1849,22 +1869,24 @@ window.createLiaViewer = (() => {
       })
       ctx.font = '11px "Microsoft YaHei UI",sans-serif'
       if (!ctx.isVector) {
-        if (beds.query) label(translate('comparison.queryBed'), 9, yq - 18, 'left')
-        if (beds.target) label(translate('comparison.targetBed'), 9, yt + 29, 'left')
+        if (beds.query) label(trackLabel('query'), 9, yq - 18, 'left', x0 - 18)
+        if (beds.target) label(trackLabel('target'), 9, yt + 29, 'left', x0 - 18)
         label(translate('comparison.alignmentLinks'), 9, Ymid, 'left')
       }
       label(
         translate('comparison.queryTarget', units(r.b - r.a), units(r.d - r.c)),
         x0,
         yt + 34,
-        'left'
+        'left',
+        x1 - x0
       )
       if (region?.bins || blocks.length > 900)
         label(
           translate('comparison.onlyASubsetOfBlocksIsDrawn'),
           x0,
           ctx.isVector ? yt + 51 : h - 11,
-          'left'
+          'left',
+          x1 - x0
         )
       if (region && (region.count ?? blocks.length) === 0)
         label(
@@ -2102,8 +2124,7 @@ window.createLiaViewer = (() => {
       hits = []
       ctx.fillStyle = palette().background || '#fffefa'
       ctx.fillRect(0, 0, w, h)
-      if (which === 'links') network(w, h)
-      else if (which === 'tracks') tracks(w, h)
+      if (which === 'tracks') tracks(w, h)
       else if (which === 'identity') identityChart(w, h)
       else dot(w, h)
       drawBrush()
@@ -2129,7 +2150,7 @@ window.createLiaViewer = (() => {
     }
     function coordinates(point) {
       const u = (point.x - geo.x0) / (geo.x1 - geo.x0),
-        v = geo.tracks || geo.links ? u : (geo.y1 - point.y) / (geo.y1 - geo.y0)
+        v = geo.tracks ? u : (geo.y1 - point.y) / (geo.y1 - geo.y0)
       return [geo.r.a + u * (geo.r.b - geo.r.a), geo.r.c + v * (geo.r.d - geo.r.c)]
     }
     function drawBrush() {
@@ -2168,10 +2189,7 @@ window.createLiaViewer = (() => {
       rect.hidden = false
       $('confirm-zoom').onclick = () => {
         clearZoom()
-        if (which === 'links') {
-          linkRange = r
-          mode('links')
-        } else if (which === 'atlas') {
+        if (which === 'atlas') {
           const q1 = nearby('query', r.a),
             q2 = nearby('query', Math.max(r.a, r.b - 1))
           const t1 = nearby('target', r.c),
@@ -2254,11 +2272,6 @@ window.createLiaViewer = (() => {
     }
     function closest(p) {
       function distance(hit) {
-        if (hit.link) {
-          const [a, b, lo, hi] = hit.link,
-            f = clamp((p.y - lo) / (hi - lo), 0, 1)
-          return Math.abs(p.x - (a + (b - a) * f * f * (3 - 2 * f)))
-        }
         if (!hit.line) return 0
         const [x, y, u, v] = hit.line,
           dx = u - x,
@@ -2280,8 +2293,7 @@ window.createLiaViewer = (() => {
         return
       }
       const hit = closest(p)
-      if (hit?.link) choose(hit.q, hit.t)
-      else if (hit?.block) detail(hit.block)
+      if (hit?.block) detail(hit.block)
       else if (hit?.annotation) {
         const node = $('track-detail')
         node.hidden = false
@@ -2373,7 +2385,7 @@ window.createLiaViewer = (() => {
       g.moved = true
       if (!g.pan) {
         brush =
-          geo.tracks || geo.links
+          geo.tracks
             ? { a: { x: g.start.x, y: geo.y0 }, b: { x: p.x, y: geo.y1 } }
             : { a: g.start, b: p }
         drawBrush()
@@ -2483,6 +2495,7 @@ window.createLiaViewer = (() => {
       }
     }
     return {
+      beginExport,
       profileHelpState,
       operationHelpState,
       openJob: (jobId) => load({ jobId }),

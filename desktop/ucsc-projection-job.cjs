@@ -8,7 +8,7 @@ async function runKentProjectionJob(job, runtime, controller) {
   const { signal } = controller
   signal.throwIfAborted()
   if (job.operation !== 'normalize' || !METHODS.includes(job.projection))
-    throw new Error('UCSC best-chain is available only for normalization.')
+    throw new Error('UCSC best-chain is only available for chaining.')
   const parameters = validateParameters(job.projectionParameters)
   const query = job.query?.path,
     target = job.target?.path

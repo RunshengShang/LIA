@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "เลือกเซิร์ฟเวอร์ FASTA",
     "ui.chromosome": "โครโมโซม",
     "ui.chromosomeDotPlot": "โครเมี่ยม",
-    "ui.chromosomeLinks": "โครเมี่ยม",
+    "ui.sampledDensity": "ดูตัวอย่างความหนาแน่นแบบสุ่มตัวอย่าง",
     "ui.chromosomeName": "ชื่อโครโมโซม",
     "ui.chromosomePairs": "คู่ครรโมโซม",
     "ui.clear": "ล้าง",

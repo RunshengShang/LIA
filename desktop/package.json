@@ -8,7 +8,7 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.cjs && node --check preload.cjs && node --check utilities.cjs && node --check batch.cjs && node --check batch-schedule.cjs && node --check remote.cjs && node --check fasta-tools.cjs && node --check identity-profile.cjs && node --check ui/locale.js && node --check ui/app.js && node --check ui/utilities.js && node --check ui/viewer.js && node --check ui/genome-viewer.js && node --check ui/fasta-panel.js && node --check ui/motion.js && node native/check-i18n.cjs && node native/check-locale-rollout.cjs"
+    "check": "node --check main.cjs && node --check preload.cjs && node --check utilities.cjs && node --check batch.cjs && node --check batch-schedule.cjs && node --check remote.cjs && node --check fasta-tools.cjs && node --check identity-profile.cjs && node --check comparison-worker.cjs && node --check track-worker.cjs && node --check ui/locale.js && node --check ui/app.js && node --check ui/utilities.js && node --check ui/vector-surface.js && node --check ui/vector-pdf.js && node --check ui/viewer.js && node --check ui/genome-viewer.js && node --check ui/fasta-panel.js && node --check ui/motion.js && node native/check-i18n.cjs && node native/check-locale-rollout.cjs"
   },
   "devDependencies": {
     "electron": "45.5.0",

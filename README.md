@@ -14,7 +14,21 @@ LIA is a comparative genomics toolkit for genome alignment, coordinate projectio
 | CLI installer | Windows x64 | [LIA-1.0.0-cli-win-x64.zip](https://github.com/RunshengShang/LIA/raw/refs/heads/main/cli/LIA-1.0.0-cli-win-x64.zip?download=) |
 | CLI installer | Linux x64 | [LIA-1.0.0-cli-linux-x64.tar.gz](https://github.com/RunshengShang/LIA/raw/refs/heads/main/cli/LIA-1.0.0-cli-linux-x64.tar.gz?download=) |
 
-[Download the repository ZIP](https://github.com/RunshengShang/LIA/archive/refs/heads/main.zip) to get the source and all seven files.
+Use the links above to download the installers and [check their SHA-256 values](SHA256SUMS.txt). The Windows installer is unsigned. The two macOS builds use ad hoc signatures.
+
+To get the application source, [download the repository ZIP](https://github.com/RunshengShang/LIA/archive/refs/heads/main.zip).
+
+Windows 安装包未签名，两款 macOS 应用采用本地临时签名。请先核对 [SHA-256 校验值](SHA256SUMS.txt)。
+
+## Chaining and plotting
+
+In the desktop app, run **Alignment** with Query and Target FASTA files. Select **Chain alignments** on the result, choose a mapping mode under **Chaining** and submit. Chaining joins compatible local alignments into ordered chains. Existing projects and command-line options still work.
+
+Open a chain, PAF, pairwise MAF or LIA result in the desktop app. Choose **Genome Plot**, **Chrom Plot** or **Tracks**. PDF and SVG share the same vector drawing. Choose PNG for a bitmap.
+
+在桌面端运行**序列比对**，在结果中点击**构建比对链**，选择映射模式并提交。构链会将相互兼容的局部比对按顺序连接起来。旧项目和命令行参数仍可使用。
+
+在桌面端打开已有结果。在**全基因组点图**、**染色体点图**或**比对轨道**中选择 PDF 或 SVG 即可导出矢量图。
 
 ## Repository layout
 
@@ -42,4 +56,4 @@ The first run builds native workers for the host. See the [desktop guide](deskto
 
 All LIA-authored files in this repository, including the kernel and desktop application, are licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`).
 
-Third-party components retain their own [licenses and notices](kernel/core/licenses/).
+Third-party components retain their own licenses. See the [kernel notices](kernel/core/licenses/) and [PDF and font licenses](desktop/ui/vendor/licenses.txt).

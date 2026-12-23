@@ -41,12 +41,12 @@ const builtinName = 'LIA Projection'
 const builtinVersion = 'LIA1.0.0'
 const idPattern = /^lia-proj-[a-f0-9]{32}$/
 const maxExecutable = 128 * 1024 * 1024
-const fix = '归一化模块不可用，请重新选择或导入原来的版本。'
+const fix = '构链模块不可用，请重新选择或导入原来的版本。'
 
 async function regular(file, limit) {
   const stat = await fs.lstat(file)
   if (!stat.isFile() || stat.size < 1 || stat.size > limit)
-    throw new Error('归一化模块包含无效文件。')
+    throw new Error('构链模块包含无效文件。')
   return stat
 }
 async function readHeader(file, at, size) {
@@ -54,7 +54,7 @@ async function readHeader(file, at, size) {
   try {
     const bytes = Buffer.alloc(size)
     if ((await fd.read(bytes, 0, size, at)).bytesRead !== size)
-      throw new Error('归一化程序头无效。')
+      throw new Error('构链程序头无效。')
     return bytes
   } finally {
     await fd.close()
@@ -66,14 +66,14 @@ async function verifyNative(file, kind) {
     const b = await readHeader(file, 0, 64),
       offset = b.readUInt32LE(60)
     if (b.toString('ascii', 0, 2) !== 'MZ' || offset < 64 || offset > size - 24)
-      throw new Error('归一化程序不是 Windows x64 PE。')
+      throw new Error('构链程序不是 Windows x64 PE。')
     const pe = await readHeader(file, offset, 24)
     if (
       pe.readUInt32LE(0) !== 0x4550 ||
       pe.readUInt16LE(4) !== 0x8664 ||
       (pe.readUInt16LE(22) & 0x2000) !== 0
     )
-      throw new Error('归一化程序不是可运行的 Windows x64 PE。')
+      throw new Error('构链程序不是可运行的 Windows x64 PE。')
   } else if (kind === 'linux-x64') {
     const elf = await readHeader(file, 0, 64)
     if (
@@ -83,14 +83,14 @@ async function verifyNative(file, kind) {
       elf.readUInt16LE(18) !== 62 ||
       ![2, 3].includes(elf.readUInt16LE(16))
     )
-      throw new Error('归一化程序不是 Linux x86-64 ELF。')
+      throw new Error('构链程序不是 Linux x86-64 ELF。')
   } else if (kind === 'darwin-x64' || kind === 'darwin-arm64') {
     const header = await readHeader(file, 0, 32)
     const cpu = kind === 'darwin-arm64' ? 0x0100000c : 0x01000007
     if (header.readUInt32LE(0) !== 0xfeedfacf || header.readUInt32LE(4) !== cpu ||
         header.readUInt32LE(12) !== 2)
-      throw new Error('归一化程序不是当前架构的 macOS 可执行文件。')
-  } else throw new Error('当前平台不支持此独立归一化模块。')
+      throw new Error('构链程序不是当前架构的 macOS 可执行文件。')
+  } else throw new Error('当前平台不支持此独立构链模块。')
   await fs.access(file, constants.X_OK)
 }
 async function inspect(dir) {
@@ -112,7 +112,7 @@ async function inspect(dir) {
     typeof m.version !== 'string' ||
     !/^[a-z0-9][a-z0-9._+-]{0,39}$/i.test(m.version)
   )
-    throw new Error('归一化模块需要当前平台、ABI 1 清单和有效的版本号。')
+    throw new Error('构链模块需要当前平台、ABI 1 清单和有效的版本号。')
   const executable = path.join(dir, basename)
   await verifyNative(executable, platform)
   const fixed = { abi: 1, name: m.name.trim(), version: m.version, platform, executable: basename }
@@ -141,7 +141,7 @@ async function builtin(linux) {
 function projectionId(spec) {
   const id = spec.projectionEngineId ?? builtinId
   if (id !== builtinId && id !== kentId && id !== s93.id && !idPattern.test(id))
-    throw new Error('未知的归一化模块。')
+    throw new Error('未知的构链模块。')
   return id
 }
 async function select(root, spec, linux) {
@@ -151,7 +151,7 @@ async function select(root, spec, linux) {
   else if (id === s93.id) selected = await s93.inspect()
   else if (id === kentId) {
     if (spec.operation !== 'normalize' || spec.destination === 'server')
-      throw new Error('UCSC best-chain is local normalization only.')
+      throw new Error('UCSC best-chain can only run chaining jobs locally.')
     validateParameters(spec.projectionParameters)
     selected = kentMeta(await releaseForApp())
   } else {
@@ -162,14 +162,14 @@ async function select(root, spec, linux) {
       if (error.code === 'ENOENT') throw new Error(fix)
       throw error
     }
-    if (selected.id !== id) throw new Error('归一化模块内容已变化，请重新导入原版本。')
+    if (selected.id !== id) throw new Error('构链模块内容已变化，请重新导入原版本。')
   }
   if (
     spec.projectionEngineVersion !== undefined &&
     spec.projectionEngineVersion !== selected.version
   )
-    throw new Error('归一化模块版本与原任务不符。')
-  if (!selected.methods.includes(spec.projection)) throw new Error('无效的归一化方式')
+    throw new Error('构链模块版本与原任务不符。')
+  if (!selected.methods.includes(spec.projection)) throw new Error('无效的构链模式')
   return selected
 }
 async function available(root, linux) {
@@ -221,7 +221,7 @@ async function add(source, root) {
       flag: 'wx',
     })
     const verified = await inspect(stage)
-    if (verified.id !== initial.id) throw new Error('导入时归一化模块文件已变化。')
+    if (verified.id !== initial.id) throw new Error('导入时构链模块文件已变化。')
     const destination = path.join(root, verified.id)
     try {
       await fs.rename(stage, destination)

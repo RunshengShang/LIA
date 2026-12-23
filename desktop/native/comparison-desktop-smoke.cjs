@@ -18,6 +18,12 @@ async function main() {
   try {
     const page = await app.firstWindow()
     page.on('pageerror', (e) => errors.push(e.message))
+    // This test checks Chinese control labels on every Windows display language.
+    await page.locator('#interface-language').evaluate(el => {
+      el.value = 'zh-CN'
+      el.dispatchEvent(new Event('change'))
+    })
+    await page.waitForFunction(() => window.liaLocale.getLanguage() === 'zh-CN')
     const switcher = page.locator('#toggle-history')
     if ((await switcher.getAttribute('aria-expanded')) === 'false') await switcher.click()
     await page.waitForFunction(() => document.querySelector('.sidebar').clientWidth > 190)
@@ -31,7 +37,7 @@ async function main() {
     await switcher.click()
     assert.equal(await switcher.getAttribute('aria-expanded'), 'true')
     await page.locator('#view-tab').click()
-    const fixture = path.join(p, species + '.all.chain.gz')
+    const fixture = process.argv[4] ? path.resolve(process.argv[4]) : path.join(p, species + '.all.chain.gz')
     await fs.access(fixture)
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
@@ -47,6 +53,8 @@ async function main() {
     const importMs = Date.now() - startImport
     await page.screenshot({ path: path.join(evidence, 'whole-genome.png') })
     const startFilter = Date.now()
+    const options = page.locator('#plot-settings summary')
+    await options.click()
     await page.locator('#plot-length').selectOption('10000')
     await page.locator('#length-enabled').check()
     await page
@@ -55,9 +63,12 @@ async function main() {
       .waitFor({ timeout: 45000 })
     const thresholdMs = Date.now() - startFilter
     await page.screenshot({ path: path.join(evidence, 'whole-genome-10kb.png') })
+    assert.equal(await page.locator('#length-enabled').isVisible(), true)
+    assert.equal(await page.locator('#export-view').isEnabled(), true)
     await page.locator('#length-enabled').uncheck()
-    await page.locator('[data-compare-mode=links]').click()
-    await page.screenshot({ path: path.join(evidence, 'chromosome-links.png') })
+    await options.click()
+    assert.deepEqual(await page.locator('[data-compare-mode]').evaluateAll(
+      nodes => nodes.map(node => node.dataset.compareMode)), ['atlas', 'pair', 'tracks'])
     const startPair = Date.now()
     await page.locator('#pair-list button').first().click()
     await page.locator('#region-status').filter({ hasText: '条记录' }).waitFor()
@@ -82,11 +93,13 @@ async function main() {
     await page.screenshot({ path: path.join(evidence, 'paired-tracks.png') })
     if (species === 'hg38.mm39') {
       await page.locator('[data-compare-mode=atlas]').click()
+      await options.click()
       await page.locator('#show-density').uncheck()
       assert.equal(await page.locator('#density-opacity').isVisible(), false)
       await page.locator('#show-density').check()
       await page.locator('#density-opacity').fill('42')
       await page.locator('#density-opacity').fill('80')
+      await options.click()
     }
     if (species === 'hg38.mm39') {
       const dense = path.join(evidence, 'atlas.svg')
@@ -94,8 +107,10 @@ async function main() {
         dialog.showSaveDialog = async () => ({ canceled: false, filePath: file })
       }, dense)
       await page.locator('#export-view').click()
+      await page.locator('#vector-type').selectOption('SVG')
+      await page.locator('#vector-preview').check()
       await page.locator('#save-vector').click()
-      await page.locator('#browser-notice').getByText('已导出当前比较图').waitFor()
+      await page.locator('#vector-dialog').waitFor({ state: 'hidden' })
       const actual = await fs.readFile(dense, 'utf8')
       assert.ok(actual.length > 100000)
       assert.doesNotMatch(actual, /<image\b/)
@@ -147,7 +162,11 @@ async function main() {
           /fill="#(?:f5eee2|fffefa)"|fill="#f1e8da"|>Alignment links<\/text>/
         )
       }
-      if (type === 'pdf') assert.equal(contents.subarray(0, 4).toString(), '%PDF')
+      if (type === 'pdf') {
+        assert.equal(contents.subarray(0, 4).toString(), '%PDF')
+        assert.doesNotMatch(contents.toString('latin1'), /\/Subtype\s*\/Image\b/)
+        assert.match(contents.toString('latin1'), /\/Type\s*\/Font\b/)
+      }
       if (type === 'png') {
         assert.equal(contents.subarray(1, 4).toString(), 'PNG')
         assert.deepEqual([contents.readUInt32BE(16), contents.readUInt32BE(20)], dimensions)

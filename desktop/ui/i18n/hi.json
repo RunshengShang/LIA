@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "सर्वर FASTA का चयन करें",
     "ui.chromosome": "क्रोमोसोम",
     "ui.chromosomeDotPlot": "क्रोम - प्लेट",
-    "ui.chromosomeLinks": "क्रोम - लिंक",
+    "ui.sampledDensity": "नमूना घनत्व का पूर्वावलोकन",
     "ui.chromosomeName": "Chromosome नाम",
     "ui.chromosomePairs": "Chromosome जोड़े",
     "ui.clear": "स्पष्ट",

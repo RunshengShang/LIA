@@ -291,6 +291,53 @@ function regionRows(db, value) {
   return { count, bins, top, grid: width, paired: focus }
 }
 
+// Preview bins are intentionally lossy. Export the matching records at source
+// precision, including short alignments and both endpoints of inversions.
+function plotRows(db, value) {
+  let query, params
+  if (value.whole) {
+    const { a, b, c, d, min, strand } = value
+    if (![a, b, c, d].every(Number.isFinite) || a < 0 || c < 0 || b <= a || d <= c ||
+        !Number.isSafeInteger(min) || min < 0 || ![-1, 0, 1].includes(strand))
+      throw new Error('视野坐标超出序列')
+    query = 'SELECT b.id,b.a+q.offset AS a,b.b+q.offset AS b,b.c+t.offset AS c,b.d+t.offset AS d,b.s ' +
+      'FROM block b JOIN sequence q ON q.side=0 AND q.id=b.q JOIN sequence t ON t.side=1 AND t.id=b.t ' +
+      'WHERE b.weight>=? AND b.a+q.offset<? AND b.b+q.offset>? AND b.c+t.offset<? AND b.d+t.offset>?'
+    params = [min, b, a, d, c]
+    if (strand) {
+      query += ' AND b.s=?'
+      params.push(strand)
+    }
+  } else {
+    if (!value.t) throw new Error('序列不存在')
+    const bounds = intervalOptions(db, value)
+    query = 'SELECT b.id,b.a,b.b,b.c,b.d,b.s' + bounds.from
+    params = bounds.params
+  }
+  // Bound the IPC payload. An overflow is surfaced, never a silently truncated plot.
+  const chunks = []
+  let count = 0, chunk, offset = 0
+  // R-tree traversal order varies with SQLite page size (desktop vs WASM).
+  // Stable source order also keeps stroke batching identical in both exports.
+  for (const row of db.prepare(query + ' ORDER BY b.id LIMIT 2000001').iterate(...params)) {
+    if (count >= 2000000) return { overflow: true }
+    if (!chunk || offset === chunk.length) {
+      chunk = new Float64Array(8192 * 6)
+      chunks.push(chunk)
+      offset = 0
+    }
+    chunk[offset++] = row.id
+    chunk[offset++] = row.a
+    chunk[offset++] = row.b
+    chunk[offset++] = row.c
+    chunk[offset++] = row.d
+    chunk[offset++] = row.s
+    count++
+  }
+  if (chunk) chunks[chunks.length - 1] = chunk.slice(0, offset)
+  return { count, chunks }
+}
+
 function blockDetail(db, value) {
   const b = db.prepare('SELECT * FROM block WHERE id=?').get(value.id)
   if (!b) throw new Error('区块不存在')
@@ -318,6 +365,7 @@ function blockDetail(db, value) {
 }
 
 function interactive(db, action, region) {
+  if (action === 'plot') return plotRows(db, region)
   if (action === 'region') return regionRows(db, region)
   if (action === 'detail') return blockDetail(db, region)
   if (action === 'pairs')

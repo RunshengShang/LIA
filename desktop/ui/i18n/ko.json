@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "서버 FASTA 선택…",
     "ui.chromosome": "염색체",
     "ui.chromosomeDotPlot": "염색체 점 도표",
-    "ui.chromosomeLinks": "염색체 연결선",
+    "ui.sampledDensity": "샘플링한 밀도 미리보기 사용",
     "ui.chromosomeName": "염색체 이름",
     "ui.chromosomePairs": "염색체 쌍",
     "ui.clear": "지우기",

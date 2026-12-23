@@ -99,7 +99,7 @@
   function setText(element, value) {
     const text = String(value ?? '')
     if (
-      element.matches('option, textarea, select') ||
+      element.matches('option, textarea, select, .user-msg') ||
       element.closest('.settings-button, .settings-dialog, #tools-home, #utility-fasta')
     )
       element.textContent = text
@@ -248,16 +248,32 @@
   // Backend diagnostics emitted as literal Chinese rather than locale keys.
   // Match only known application strings, not filenames, task names, or SSH output.
   const s93EnglishDiagnostics = new Map([
-    ['归一化模块目前只在本机运行。', 'Normalization runs locally only.'],
+    ['构链模块目前只在本机运行。', 'Chaining runs locally only.'],
+    ['构链模块未生成完整结果。', 'The chaining module did not produce complete results.'],
+    ['构链模块不可用，请重新选择或导入原来的版本。', 'Select or import the original chaining module version again.'],
+    ['构链模块包含无效文件。', 'The chaining module contains an invalid file.'],
+    ['构链程序头无效。', 'Invalid chaining executable header.'],
+    ['构链程序不是 Windows x64 PE。', 'Chaining requires a Windows x64 PE file.'],
+    ['构链程序不是可运行的 Windows x64 PE。', 'Chaining requires an executable Windows x64 PE file.'],
+    ['构链程序不是 Linux x86-64 ELF。', 'Chaining requires a Linux x86-64 ELF executable.'],
+    ['构链程序不是当前架构的 macOS 可执行文件。', 'The macOS chaining executable does not match this CPU architecture.'],
+    ['当前平台不支持此独立构链模块。', 'This platform does not support the standalone chaining module.'],
+    ['构链模块需要当前平台、ABI 1 清单和有效的版本号。', 'The chaining module must match this platform and have an ABI 1 manifest and a valid version.'],
+    ['未知的构链模块。', 'Unknown chaining module.'],
+    ['构链模块内容已变化，请重新导入原版本。', 'The chaining module changed. Import the original version again.'],
+    ['构链模块版本与原任务不符。', 'The chaining module version differs from the original run.'],
+    ['导入时构链模块文件已变化。', 'The chaining module changed during import.'],
+    ['UCSC best-chain 只能在本机构建比对链。', 'UCSC best-chain can only run chaining jobs locally.'],
+    ['UCSC best-chain 仅用于构建比对链。', 'UCSC best-chain is only available for chaining.'],
     ['请选择 .maf 或 .maf.gz 文件。', 'Choose a .maf or .maf.gz file.'],
     ['只能导出本机任务的命令。', 'Command export is available only for local tasks.'],
     [
-      'LIA Adaptive 下游暂不支持导出重跑命令。',
-      'Rerun command export is not available for LIA Adaptive normalization.',
+      'LIA Adaptive 构链暂不支持导出重跑命令。',
+      'Rerun command export is not available for LIA Adaptive chaining.',
     ],
     [
-      'UCSC 归一化尚不支持导出重跑命令。',
-      'Rerun command export is not available for UCSC normalization.',
+      'UCSC 构链尚不支持导出重跑命令。',
+      'Rerun command export is not available for UCSC chaining.',
     ],
     ['无效的下游分析档位。', 'Invalid downstream analysis preset.'],
     ['LIA1.0.0 下游启动器缺失或无效。', 'The LIA1.0.0 downstream launcher is missing or invalid.'],
@@ -316,18 +332,37 @@
     ['Linux 内置比对器未就绪。', 'The bundled Linux aligner is not ready.'],
     ['Linux 内核未生成完整结果。', 'The Linux engine did not produce complete output.'],
     [
-      '这次 UCSC 归一化没有可加载的配对链。请打开结果目录查看状态和参数。',
+      '这次 UCSC 构链没有可加载的配对链。请打开结果目录查看状态和参数。',
       'This UCSC run produced no loadable chain. Open the results folder to review its status and parameters.',
     ],
     ['此结果不包含该文件。', 'This result does not contain that file.'],
   ])
+  // Some saved job errors predate the Chaining label. Only remap whole
+  // application diagnostics. Never rewrite a filename, task title or log line.
+  const chainingAliases = new Map([
+    ['这次任务尚无归一化结果', 'desktop.thisRunHasNoNormalizedResultYet'],
+    ['无效的归一化方式', 'engineErrors.invalidNormalizationMode'],
+    ['LIA Adaptive 下游暂不支持导出重跑命令。', 'LIA Adaptive 构链暂不支持导出重跑命令。'],
+    ['Normalization runs locally only.', '构链模块目前只在本机运行。'],
+    ['Rerun command export is not available for LIA Adaptive normalization.', 'LIA Adaptive 构链暂不支持导出重跑命令。'],
+    ['Rerun command export is not available for UCSC normalization.', 'UCSC 构链尚不支持导出重跑命令。'],
+    ['UCSC best-chain is local normalization only.', 'UCSC best-chain 只能在本机构建比对链。'],
+    ['UCSC best-chain is available only for normalization.', 'UCSC best-chain 仅用于构建比对链。'],
+  ])
+  for (const [zh, en] of s93EnglishDiagnostics) {
+    if (zh.includes('构链')) chainingAliases.set(zh.replace('构链', '归一化'), zh)
+    if (en.startsWith('UCSC best-chain ')) chainingAliases.set(en, zh)
+  }
   let sourceKeys
   let templates
   function translateMessage(value) {
-    const message = String(value ?? '').replace(
+    const original = String(value ?? '').replace(
       /^Error invoking remote method '[^']+': Error: /,
       ''
     )
+    const message = current === layoutLanguage || current === 'en'
+      ? chainingAliases.get(original) ?? original
+      : original
     if (Object.hasOwn(source, message)) return translate(message)
     if (current === layoutLanguage || !/\p{Script=Han}/u.test(message)) return message
     sourceKeys ??= new Map(Object.entries(source).map(([key, text]) => [text, key]))

@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "انتخاب سرور FASTA",
     "ui.chromosome": "کروموزوم",
     "ui.chromosomeDotPlot": "نمودار کروموزوم",
-    "ui.chromosomeLinks": "پیوندهای کروموزومی",
+    "ui.sampledDensity": "پیش‌نمایش تراکم نمونه‌گیری‌شده",
     "ui.chromosomeName": "نام کروموزوم",
     "ui.chromosomePairs": "زوج های کروموزوم",
     "ui.clear": "پاک کردن",

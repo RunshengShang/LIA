@@ -41,7 +41,7 @@ cc = os.getenv("CC", "clang" if mac else "gcc")
 cxx = os.getenv("CXX", "clang++" if mac else "g++")
 flags = ["-O3", "-std=c++17", "-pthread", "-fno-fast-math", "-ffp-contract=off"]
 includes = ["-Isearch", "-I.", "-I../third_party/boost-headers"]
-link = ["-static"] if win else []
+link = ["-static", "-s"] if win else []
 if prefix:
     libdir = prefix / "lib"
     includes.append(f"-I{prefix / 'include'}")

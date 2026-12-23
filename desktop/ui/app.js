@@ -440,6 +440,7 @@
   })
   let batchSidebarFrame = 0
   const utilities = window.createLiaUtilities({
+    beginExport: browser.beginExport,
     show: () => showTab('utilities'),
     message,
     localTopology: () => cpu,
@@ -467,6 +468,7 @@
       side === 'assembly' ? genome.attach(file) : browser.addBed(side, file),
   })
   const genome = window.createLiaGenomeViewer({
+    beginExport: browser.beginExport,
     message,
     show: () => showBrowser('assembly'),
     openFastaTool: (data) => fastaPanel.openInput(null, data),
@@ -1065,7 +1067,7 @@
       .querySelector('summary')
       .setAttribute(
         'aria-label',
-        projectionText('归一化算法：', 'Normalization algorithm: ') + display
+        projectionText('构链算法 · ', 'Chaining algorithm · ') + display
       )
     const actions = [...projectionEngines]
     if (!actions.some((engine) => engine.id === ucscProjectionId)) {
@@ -1112,7 +1114,7 @@
     $('ucsc-linear-gap').options[0].textContent = projectionText('请选择', 'Select a model')
     const importOption = $('import-projection-engine')
     importOption.hidden = typeof lia.importProjectionEngine !== 'function'
-    setText(importOption, projectionText('载入归一化模块…', 'Load normalization module…'))
+    setText(importOption, projectionText('载入构链模块…', 'Load chaining module…'))
     if (!ucscOptions.hidden) {
       const values = { ...defaultUcsc, ...state.projectionParameters }
       for (const [key, id] of Object.entries(ucscFields)) {
@@ -1509,7 +1511,8 @@
       kind === 'raw' &&
       session.jobs.find((job) => job.operation === 'align' && job.output === file.path)
     const label = rawJob ? translate('tasks.rawAlignment', rawJob.tier) : file.name
-    setText(info, label)
+    // Size file chips to the actual name and state in the selected language.
+    info.textContent = label
     const key = inputKey(file),
       reference = choice && key === session.reference
     const role =
@@ -1534,7 +1537,7 @@
           ? translate('tasks.locked')
           : translate('tasks.ready')
         : ''
-    setText(ready, joinLabels([role, location, state], ''))
+    ready.textContent = joinLabels([role, location, state], '')
     info.append(ready)
     chip.append(
       icon(kind === 'raw' ? 'folder' : session.locked && kind !== 'pending' ? 'lock' : 'file'),
@@ -1682,10 +1685,10 @@
     const remote = utilities.connection(),
       onServer = remoteExecution()
     const chosen = onServer ? state.serverCpus || [] : state.cpus
-    const normalizationBackend = normal ? projectionBackend(state) : null
+    const chainingBackend = normal ? projectionBackend(state) : null
     const projectionMethod = state.projection ?? 'one-to-one'
     const canRun = normal
-      ? projectionRunnable(normalizationBackend, projectionMethod) &&
+      ? projectionRunnable(chainingBackend, projectionMethod) &&
         !onServer &&
         inputs.every((file) => file?.location !== 'server')
       : onServer
@@ -1697,7 +1700,7 @@
           )
         : engine && !engine.error && inputs.every((file) => file?.location !== 'server')
     const running = session?.jobs.some((job) => job.state === 'running')
-    const invalidUCSC = normalizationBackend?.id === ucscProjectionId && !ucscOptionsValid(state)
+    const invalidUCSC = chainingBackend?.id === ucscProjectionId && !ucscOptionsValid(state)
     const invalidAuto = !normal && state.tier === 'Auto' && !autoAvailable(state)
     $('send').disabled =
       invalidAuto ||
@@ -1718,9 +1721,9 @@
     $('send').setAttribute('aria-label', label)
     const reason = invalidAuto
       ? translate('tasks.checkTheExecutionLocationInputFilesAnd')
-      : normal && !projectionRunnable(normalizationBackend, projectionMethod)
-        ? translateMessage(normalizationBackend?.error) ||
-          projectionText('当前归一化算法不可用。', 'This normalization algorithm is unavailable.')
+      : normal && !projectionRunnable(chainingBackend, projectionMethod)
+        ? translateMessage(chainingBackend?.error) ||
+          projectionText('当前构链算法不可用。', 'This chaining algorithm is unavailable.')
         : invalidUCSC
           ? projectionText(
               '请检查 UCSC 参数并选择 linearGap。',
@@ -1746,6 +1749,12 @@
     const locked = Boolean(session?.series && !normal)
     const last = session?.jobs.at(-1)
     setText($('task-label'), normal ? translate('ui.normalize') : translate('tasks.alignmentMode'))
+    const chainingHelp = projectionText(
+      '串联局部比对，按一对一或指定方向筛选。',
+      'Chain local alignments and select one-to-one or directional mappings.'
+    )
+    document.querySelector('[data-operation=normalize]').title = chainingHelp
+    $('task-label').title = normal ? chainingHelp : ''
     $('tier-menu').hidden = $('load').hidden = normal
     $('load').setAttribute('aria-pressed', String(state.load === 'low'))
     setText($('load-label'), state.load === 'low' ? 'Low' : 'Preload')
@@ -1788,9 +1797,9 @@
     $('swap-files').hidden = Boolean(
       normal || group || session?.locked || !session?.files?.query || !session?.files?.target
     )
-    const hasNormalizationPair = session?.series && pairedFiles(session, true).length === 2
+    const hasChainingPair = session?.series && pairedFiles(session, true).length === 2
     document.querySelector('[data-operation=normalize]').disabled = Boolean(
-      group && (seriesActive(session) || !hasNormalizationPair)
+      group && (seriesActive(session) || !hasChainingPair)
     )
     for (const node of document.querySelectorAll('[data-file],[data-quick]')) {
       const kind = node.dataset.file ?? node.dataset.quick
@@ -2049,7 +2058,9 @@
         'div',
         'user-msg',
         normal
-          ? translate('tasks.normalize', job.raw ? job.raw.split(/[\\/]/).at(-1) : '')
+          ? job.raw
+            ? translate('tasks.normalize', job.raw.split(/[\\/]/).at(-1))
+            : translate('tasks.normalizeThisResult')
           : translate('tasks.align', job.query.name, job.target.name)
       )
       const response = el('div', 'response')

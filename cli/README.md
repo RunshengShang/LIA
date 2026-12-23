@@ -32,3 +32,13 @@ lia --query query.fa --target target.fa --output results --output-format paf
 ```
 
 Open the `results` directory to find the PAF output. Enter `exit` to close the LIA session.
+
+## Chaining · 构建比对链
+
+To run Chaining after alignment, use a new output directory and add `--downstream-analysis`. The default one-to-one mapping writes `chained/downstream/primary.chain` if any chains are retained.
+
+```sh
+lia --query query.fa --target target.fa --output chained --search-mode Auto --output-format paf --downstream-analysis
+```
+
+在比对后构建比对链，请使用 `--downstream-analysis`。默认采用一对一模式。如果保留了比对链，可以用桌面端打开 `chained/downstream/primary.chain`。原有命令行选项保持不变。

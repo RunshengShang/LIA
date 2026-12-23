@@ -22,7 +22,7 @@ function projectionResult(job) {
 function comparisonOutput(job) {
   const plan = projectionResult(job)
   if (!plan.comparison)
-    throw new Error('这次 UCSC 归一化没有可加载的配对链。请打开结果目录查看状态和参数。')
+    throw new Error('这次 UCSC 构链没有可加载的配对链。请打开结果目录查看状态和参数。')
   return {
     kind: plan.comparison,
     file: plan.comparison === 'raw' ? job.output : path.join(job.output, plan.data),

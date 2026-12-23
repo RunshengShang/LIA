@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "Chọn máy chủ FASTA...",
     "ui.chromosome": "Nhiễm sắc thể",
     "ui.chromosomeDotPlot": "Chronicle - Đồ họa",
-    "ui.chromosomeLinks": "Chronicle. link",
+    "ui.sampledDensity": "Xem trước mật độ lấy mẫu",
     "ui.chromosomeName": "Tên Chromosome",
     "ui.chromosomePairs": "Cặp Chromosome",
     "ui.clear": "Xóa",

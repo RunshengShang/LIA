@@ -5,7 +5,7 @@ const fs = require('node:fs/promises')
 const { createInterface } = require('node:readline')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
-const { gffFeatures } = require('./utilities.cjs')
+const { gffBatches, gffMetadata } = require('./utilities.cjs')
 const { makeBedViewport } = require('./ui/track-bounds.js')
 
 function lines(file) {
@@ -129,56 +129,59 @@ function featureKind(type) {
   return name === 'exon' || name === 'cds' ? name : 'other'
 }
 
-async function* annotationBlocks(file, { feature, region }) {
-  for await (const row of gffFeatures(file, feature, region)) {
-    const attrs = row.attributes
-    const get = (...keys) => keys.map((key) => attrs.get(key)).find(Boolean)
-    const kind = featureKind(row.type),
-      cross = get('Dbxref') || []
-    const info = {
-      gene:
-        get('gene', 'gene_name', 'gene_symbol', 'locus_tag') ||
-        (kind === 'gene' ? get('Name') : undefined),
-      id: get('ID', 'exon_id', 'transcript_id', 'gene_id'),
-      geneId: cross.find((value) => value.startsWith('GeneID:'))?.slice(7),
-      transcript: get('transcript_id'),
-      protein: get('protein_id'),
-      accession:
-        get('accession', 'gene_accession') ||
-        cross.find((value) => /^(Genbank|RefSeq):/i.test(value))?.split(':')[1] ||
-        (/^(?:[NX][MRP]_\d+|ENS[A-Z]*\d+)(?:\.\d+)?$/.test(get('Name') || '')
-          ? get('Name')
-          : undefined),
-      biotype: get('gene_biotype', 'gene_type', 'transcript_biotype', 'transcript_type', 'gbkey'),
-      product: get('product', 'description'),
-      cross,
+function annotationBlock(row) {
+  const attrs = row.attributes
+  function get(...keys) {
+    for (const key of keys) {
+      const value = attrs.get(key)
+      if (value) return value
     }
-    const geneId = get('gene_id')
-    const gtf = !attrs.has('ID') && !attrs.has('Parent') && geneId
-    const geneKey = gtf ? 'gene:' + geneId : null
-    const transcriptKey = gtf && info.transcript ? 'transcript:' + info.transcript : null
-    const external = gtf
-      ? kind === 'gene'
-        ? geneKey
-        : ['mrna', 'lncrna'].includes(kind)
-          ? transcriptKey
-          : null
-      : get('ID')
-    const parents = gtf
-      ? [
-          kind !== 'gene' && geneKey,
-          !['gene', 'mrna', 'lncrna'].includes(kind) && transcriptKey,
-        ].filter(Boolean)
-      : get('Parent') || []
-    if (kind === 'gene' && !info.gene) info.gene = get('gene_id')
-    yield {
-      ...block(row.start, row.end, row.sequence, row.label, row.strand, '', '', row.type),
-      kind,
-      external,
-      parents,
-      geneKey,
-      info,
-    }
+  }
+  const kind = featureKind(row.type),
+    cross = get('Dbxref') || []
+  const info = {
+    gene:
+      get('gene', 'gene_name', 'gene_symbol', 'locus_tag') ||
+      (kind === 'gene' ? get('Name') : undefined),
+    id: get('ID', 'exon_id', 'transcript_id', 'gene_id'),
+    geneId: cross.find((value) => value.startsWith('GeneID:'))?.slice(7),
+    transcript: get('transcript_id'),
+    protein: get('protein_id'),
+    accession:
+      get('accession', 'gene_accession') ||
+      cross.find((value) => /^(Genbank|RefSeq):/i.test(value))?.split(':')[1] ||
+      (/^(?:[NX][MRP]_\d+|ENS[A-Z]*\d+)(?:\.\d+)?$/.test(get('Name') || '')
+        ? get('Name')
+        : undefined),
+    biotype: get('gene_biotype', 'gene_type', 'transcript_biotype', 'transcript_type', 'gbkey'),
+    product: get('product', 'description'),
+    cross,
+  }
+  const geneId = get('gene_id')
+  const gtf = !attrs.has('ID') && !attrs.has('Parent') && geneId
+  const geneKey = gtf ? 'gene:' + geneId : null
+  const transcriptKey = gtf && info.transcript ? 'transcript:' + info.transcript : null
+  const external = gtf
+    ? kind === 'gene'
+      ? geneKey
+      : ['mrna', 'lncrna'].includes(kind)
+        ? transcriptKey
+        : null
+    : get('ID')
+  const parents = gtf
+    ? [
+        kind !== 'gene' && geneKey,
+        !['gene', 'mrna', 'lncrna'].includes(kind) && transcriptKey,
+      ].filter(Boolean)
+    : get('Parent') || []
+  if (kind === 'gene' && !info.gene) info.gene = get('gene_id')
+  return {
+    ...block(row.start, row.end, row.sequence, row.label, row.strand, '', '', row.type),
+    kind,
+    external,
+    parents,
+    geneKey,
+    info,
   }
 }
 
@@ -220,7 +223,10 @@ async function index(data) {
     db.exec(
       'PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; CREATE TABLE sequence (id INTEGER PRIMARY KEY,name TEXT,length INTEGER,count INTEGER,kind TEXT,UNIQUE(name,kind));' +
         'CREATE TABLE feature (id INTEGER PRIMARY KEY,target TEXT,strand TEXT,ts INTEGER,te INTEGER,relation TEXT);' +
-        'CREATE VIRTUAL TABLE interval USING rtree_i32(id,seq1,seq2,start,end); BEGIN'
+        (data.annotation
+          ? 'CREATE TABLE interval(id INTEGER PRIMARY KEY,seq1 INTEGER,seq2 INTEGER,start INTEGER,end INTEGER);'
+          : 'CREATE VIRTUAL TABLE interval USING rtree_i32(id,seq1,seq2,start,end);') +
+        'BEGIN'
     )
     const insert = db.prepare('INSERT INTO feature VALUES (?,?,?,?,?,?)')
     const interval = db.prepare('INSERT INTO interval VALUES (?,?,?,?,?)')
@@ -228,9 +234,10 @@ async function index(data) {
     if (data.annotation)
       db.exec(`
       CREATE TABLE annotation (id INTEGER PRIMARY KEY, seq TEXT, external TEXT, geneKey TEXT, kind TEXT, info TEXT);
-      CREATE TABLE parent (key TEXT, child INTEGER, PRIMARY KEY(key,child));
+      CREATE TABLE parent (key TEXT, child INTEGER, PRIMARY KEY(child,key)) WITHOUT ROWID;
       CREATE TABLE overview_sequence (id INTEGER PRIMARY KEY, name TEXT UNIQUE);
-      CREATE VIRTUAL TABLE overview USING rtree_i32(id,seq1,seq2,start,end);
+      CREATE TABLE overview(id INTEGER PRIMARY KEY,seq1 INTEGER,seq2 INTEGER,start INTEGER,end INTEGER);
+      CREATE TABLE spans(view TEXT,lane INTEGER,span INTEGER,PRIMARY KEY(view,lane)) WITHOUT ROWID;
     `)
     const annotation = data.annotation && db.prepare('INSERT INTO annotation VALUES (?,?,?,?,?,?)')
     const parent = data.annotation && db.prepare('INSERT OR IGNORE INTO parent VALUES (?,?)')
@@ -273,11 +280,10 @@ async function index(data) {
         for (const key of row.parents) parent.run(key, id)
       }
     }
-    const source = data.annotation
-      ? annotationBlocks(data.file, data.annotation)
-      : blocks(data.file)
-    for await (const row of source) add(row)
     if (annotation) {
+      const { feature, region } = data.annotation
+      for await (const rows of gffBatches(data.file, feature, region))
+        for (const row of rows) add(annotationBlock(row))
       db.exec(`
         CREATE TEMP TABLE synthetic AS
         SELECT a.seq, a.geneKey, min(i.start) AS start, max(i.end) AS end,
@@ -300,23 +306,28 @@ async function index(data) {
       }
       db.exec(`
         CREATE INDEX annotation_external ON annotation(seq,external);
-        CREATE INDEX annotation_sequence ON annotation(seq);
-        CREATE INDEX parent_child ON parent(child);
+        CREATE INDEX parent_key ON parent(key,child);
+        CREATE INDEX interval_start ON interval(seq1,start,end);
         INSERT INTO overview_sequence(name) SELECT DISTINCT seq FROM annotation;
         INSERT INTO overview
         SELECT a.id, s.id, s.id, i.start, i.end
         FROM annotation a JOIN overview_sequence s ON s.name=a.seq JOIN interval i ON i.id=a.id
         WHERE a.kind='gene' OR (a.kind IN ('mrna','lncrna') AND NOT EXISTS (
-          SELECT 1 FROM parent p JOIN annotation b ON b.seq=a.seq AND b.external=p.key
+          -- Look up the child's parents first. Scanning an entire chromosome
+          -- per transcript makes this step quadratic in the annotation size.
+          SELECT 1 FROM parent p CROSS JOIN annotation b ON b.seq=a.seq AND b.external=p.key
           WHERE p.child=a.id AND b.id<>a.id
         ));
         WITH orphan AS MATERIALIZED (
-          SELECT s.id,s.name FROM overview_sequence s WHERE NOT EXISTS (SELECT 1 FROM overview o WHERE o.seq1=s.id AND o.seq2=s.id)
+          SELECT s.id,s.name FROM overview_sequence s WHERE s.id NOT IN (SELECT seq1 FROM overview)
         ) INSERT INTO overview
         SELECT a.id, s.id, s.id, i.start, i.end
         FROM annotation a JOIN interval i ON i.id=a.id JOIN orphan s ON s.name=a.seq;
+        CREATE INDEX overview_start ON overview(seq1,start,end);
+        INSERT INTO spans SELECT 'overview',seq1,max(end-start) FROM overview GROUP BY seq1;
+        INSERT INTO spans SELECT 'interval',seq1,max(end-start) FROM interval GROUP BY seq1;
       `)
-    }
+    } else for await (const row of blocks(data.file)) add(row)
     for (const row of view.values()) sequence.run(row.id, row.name, row.length, row.count, row.kind)
     if (!view.size) throw new Error('这个轨道文件没有可显示的区间')
     db.exec('COMMIT')
@@ -331,15 +342,17 @@ async function index(data) {
   }
 }
 
-function intervals(db, id, start, end, overview = false) {
+function intervals(db, id, start, end, overview = false, annotation = false) {
   const table = overview ? 'overview' : 'interval'
-  const sql = `FROM ${table} AS i JOIN feature AS f ON i.id=f.id WHERE i.seq1<=? AND i.seq2>=? AND i.start<? AND i.end>?`
-  const bindings = [id, id, end, start]
-  const total = db
-    .prepare(
-      `SELECT count(*) AS n FROM ${table} AS i WHERE i.seq1=? AND i.seq2=? AND i.start<? AND i.end>?`
-    )
-    .get(...bindings).n
+  // A feature ending after start must start strictly after start - maxSpan.
+  // Bound both ends of the B-tree scan even for nested or unsorted genes.
+  const span = annotation && db.prepare('SELECT span FROM spans WHERE view=? AND lane=?').get(table, id)?.span
+  const condition = annotation
+    ? 'i.seq1=? AND i.start>? AND i.start<? AND i.end>?'
+    : 'i.seq1=? AND i.seq2=? AND i.start<? AND i.end>?'
+  const bindings = [id, annotation ? start - (span || end) : id, end, start]
+  const sql = `FROM ${table} AS i JOIN feature AS f ON i.id=f.id WHERE ${condition}`
+  const total = db.prepare(`SELECT count(*) AS n FROM ${table} AS i WHERE ${condition}`).get(...bindings).n
   const detail = 'SELECT i.start,i.end,f.target,f.strand,f.ts,f.te,f.relation '
   if (total <= 2200) {
     if (overview)
@@ -415,7 +428,7 @@ function region(data) {
         const ref = db
           .prepare('SELECT id FROM overview_sequence WHERE name=?')
           .get(String(sequence))
-        return ref ? intervals(db, ref.id, start, end, true) : { rows: [], bins: [], total: 0 }
+        return ref ? intervals(db, ref.id, start, end, true, true) : { rows: [], bins: [], total: 0 }
       }
       const lanes = db.prepare('SELECT id,kind FROM sequence WHERE name=?').all(String(sequence))
       if (data.region.mode === 'peaks')
@@ -427,7 +440,8 @@ function region(data) {
         WITH visible AS MATERIALIZED (
           SELECT max(i.start,?) AS start, min(i.end,?) AS end,
                  s.kind, i.id
-          FROM sequence s JOIN interval i ON i.seq1=s.id AND i.seq2=s.id
+          FROM sequence s JOIN spans m ON m.view='interval' AND m.lane=s.id
+          JOIN interval i ON i.seq1=s.id AND i.start>?-m.span
           WHERE s.name=? AND s.kind IN ('exon','cds','utr') AND i.start<? AND i.end>?
         ), transcripts AS MATERIALIZED (
           SELECT DISTINCT p.key FROM visible v JOIN parent p ON p.child=v.id
@@ -436,8 +450,8 @@ function region(data) {
           ))
         ), coding AS (
           SELECT t.key,min(i.start) AS start,max(i.end) AS end
-          FROM transcripts t JOIN parent p ON p.key=t.key
-          JOIN annotation a ON a.id=p.child AND a.seq=? AND a.kind='cds'
+          FROM transcripts t CROSS JOIN parent p ON p.key=t.key
+          CROSS JOIN annotation a ON a.id=p.child AND a.seq=? AND a.kind='cds'
           JOIN interval i ON i.id=a.id GROUP BY t.key
         ), exons_with_coding AS (
           SELECT v.start,v.end,c.start AS cds_start,c.end AS cds_end
@@ -456,10 +470,10 @@ function region(data) {
         SELECT min(start) AS start,max(end) AS end,kind FROM groups GROUP BY kind,group_id ORDER BY start,end
       `
             )
-            .all(start, end, String(sequence), end, start, String(sequence), String(sequence)),
+            .all(start, end, start, String(sequence), end, start, String(sequence), String(sequence)),
         }
       return {
-        lanes: lanes.map((lane) => ({ kind: lane.kind, ...intervals(db, lane.id, start, end) })),
+        lanes: lanes.map((lane) => ({ kind: lane.kind, ...intervals(db, lane.id, start, end, false, true) })),
       }
     }
     const ref = db.prepare('SELECT id,count FROM sequence WHERE name=?').get(String(sequence))
@@ -490,8 +504,8 @@ function family(data) {
         `
       WITH RECURSIVE relatives(id) AS (
         VALUES (?) UNION
-        SELECT a.id FROM relatives r JOIN annotation b ON b.id=r.id
-        JOIN parent p ON p.key=b.external JOIN annotation a ON a.id=p.child AND a.seq=b.seq
+        SELECT a.id FROM relatives r CROSS JOIN annotation b ON b.id=r.id
+        CROSS JOIN parent p ON p.key=b.external CROSS JOIN annotation a ON a.id=p.child AND a.seq=b.seq
       )
       SELECT a.id,a.kind,a.info,i.start,i.end,f.target,f.strand,f.relation
       FROM relatives r JOIN annotation a ON a.id=r.id JOIN interval i ON i.id=r.id JOIN feature f ON f.id=r.id
@@ -520,11 +534,13 @@ if (workerData.reader)
 else
   Promise.resolve()
     .then(() =>
-      workerData.action === 'index'
-        ? index(workerData)
-        : workerData.action === 'family'
-          ? family(workerData)
-          : region(workerData)
+      workerData.action === 'metadata'
+        ? gffMetadata(workerData.file)
+        : workerData.action === 'index'
+          ? index(workerData)
+          : workerData.action === 'family'
+            ? family(workerData)
+            : region(workerData)
     )
     .then((value) => parentPort.postMessage(value))
     .catch((error) => parentPort.postMessage({ error: error.message }))

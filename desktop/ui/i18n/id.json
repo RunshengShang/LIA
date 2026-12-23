@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "Pilih server FASTA",
     "ui.chromosome": "Kromosom",
     "ui.chromosomeDotPlot": "Teka-teki dan plot",
-    "ui.chromosomeLinks": "LINK - Link",
+    "ui.sampledDensity": "Pratinjau kepadatan sampel",
     "ui.chromosomeName": "Nama Chromosome",
     "ui.chromosomePairs": "Pasangan Chromosome",
     "ui.clear": "Bersihkan",

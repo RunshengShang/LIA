@@ -90,7 +90,7 @@
         <button id="load" class="tool" type="button" aria-pressed="false" data-i18n-title="ui.switchBetweenPreloadAndLow"><span class="switch"><i></i></span><span class="stable-tool-label"><span id="load-label">Preload</span><span aria-hidden="true">Preload</span></span></button>
         <span id="projection-engine-fixed" class="tool" role="status" hidden></span>
         <details id="downstream-profile-menu" class="pop" hidden><summary class="tool"><span id="downstream-profile-value">Auto</span><span class="ico small" data-icon="chevron"></span></summary>
-          <div class="popover compact"><label class="utility-field"><span id="downstream-profile-title">Downstream profile</span><select id="downstream-profile"><option value="auto">Auto</option><option>Lite</option><option>Medium</option><option>High</option><option>Max</option></select></label></div></details>
+          <div class="popover compact"><label class="utility-field"><span id="downstream-profile-title" data-i18n="ui.downstreamProfile"></span><select id="downstream-profile"><option value="auto">Auto</option><option>Lite</option><option>Medium</option><option>High</option><option>Max</option></select></label></div></details>
         <details id="projection-engine-menu" class="pop projection-engine-menu" hidden><summary class="tool"><span id="projection-engine-label">LIA</span><span class="ico small" data-icon="chevron"></span></summary>
           <div class="popover compact"><div id="projection-engine-options"></div><button id="import-projection-engine" type="button" hidden></button><p id="projection-engine-note" class="fine"></p></div>
         </details>
@@ -135,16 +135,14 @@
   <div id="track-data" hidden>
    <div id="assembly-summary" class="assembly-summary"></div>
    <div class="compare-tabs-line">
-    <nav class="compare-tabs" data-i18n-aria-label="ui.comparisonViews">
-     <button data-compare-mode="atlas" aria-pressed="true" data-i18n="ui.genomeDotPlot"></button>
-     <button data-compare-mode="tracks" aria-pressed="false" data-i18n="ui.regionTracks"></button>
-     <button data-compare-mode="pair" aria-pressed="false" data-i18n="ui.chromosomeDotPlot"></button>
-     <button data-compare-mode="identity" aria-pressed="false" data-i18n="ui.localSimilarity"></button>
-     <button data-compare-mode="links" aria-pressed="false" data-i18n="ui.chromosomeLinks"></button>
-    </nav>
+    <div class="compare-tabs" role="tablist" data-flow-i18n data-i18n-aria-label="ui.comparisonViews">
+     <button id="compare-atlas-tab" role="tab" aria-controls="compare-panel" data-compare-mode="atlas" aria-selected="true" data-i18n="ui.genomeDotPlot"></button>
+     <button id="compare-pair-tab" role="tab" aria-controls="compare-panel" data-compare-mode="pair" aria-selected="false" tabindex="-1" data-i18n="ui.chromosomeDotPlot"></button>
+     <button id="compare-tracks-tab" role="tab" aria-controls="compare-panel" data-compare-mode="tracks" aria-selected="false" tabindex="-1" data-i18n="ui.regionTracks"></button>
+    </div>
     <div class="compare-actions"><button id="comparison-statistics" class="compare-control" data-i18n="ui.alignmentStatistics"></button><button id="export-view" class="compare-control" data-i18n="ui.exportFigure"></button></div>
    </div>
-   <div class="compare-grid">
+   <div class="compare-grid" id="compare-panel" role="tabpanel" aria-labelledby="compare-atlas-tab">
     <div class="compare-figure">
      <div class="region-tools">
       <div id="whole-controls"><span class="compare-label" data-i18n="ui.overview"></span><button id="overview" class="compare-control" data-i18n="ui.resetView"></button></div>
@@ -152,6 +150,7 @@
        <label><!--i18n:ui.querySequence--><select id="compare-q" data-i18n-aria-label="ui.querySequence"></select><input id="search-q" class="sequence-search" data-i18n-placeholder="ui.filter" data-i18n-aria-label="ui.filterQuerySequences" hidden></label><label><!--i18n:ui.targetSequence--><select id="compare-t" data-i18n-aria-label="ui.targetSequence"></select><input id="search-t" class="sequence-search" data-i18n-placeholder="ui.filter" data-i18n-aria-label="ui.filterTargetSequences" hidden></label>
        <div class="compare-step"><button id="previous" data-i18n-title="ui.panLeft" data-i18n-aria-label="ui.panLeft">←</button><button id="next" data-i18n-title="ui.panRight" data-i18n-aria-label="ui.panRight">→</button><button id="out" data-i18n-title="ui.zoomOut" data-i18n-aria-label="ui.zoomOut">−</button><button id="in" data-i18n-title="ui.zoomIn" data-i18n-aria-label="ui.zoomIn">+</button><button id="full-pair" data-i18n="ui.fullLength"></button></div>
       </div>
+      <button id="track-identity" hidden type="button" class="compare-control" aria-pressed="false" data-i18n="ui.localSimilarity" aria-controls="track-canvas"></button>
       <details id="plot-settings" class="plot-settings">
        <summary class="compare-control"><!--i18n:ui.plotSettings--><span class="ico small" data-icon="chevron" aria-hidden="true"></span></summary>
        <div class="compare-filters plot-settings-panel">
@@ -200,7 +199,7 @@
  </div>
  <section class="comparison assembly-workspace" id="assembly-workspace" hidden>
   <header class="compare-heading"><div><div class="compare-title"><h1 data-i18n="ui.assemblyBrowser"></h1><button id="exit-genome" type="button" class="text-button" data-i18n="ui.back"></button></div><p id="genome-file-label" class="utility-help" data-i18n="ui.openAFastaToInspectCoordinatesAnd"></p></div>
-   <div class="compare-actions"><button id="genome-open" class="accent" type="button" data-i18n="ui.openFasta"></button></div>
+   <div class="compare-actions"><button id="genome-export" hidden class="compare-control" type="button" data-i18n="ui.exportFigure"></button><button id="genome-open" class="accent" type="button" data-i18n="ui.openFasta"></button></div>
   </header>
   <p id="genome-notice" role="status"></p>
   <p id="genome-status" class="utility-help" role="status"></p>
@@ -239,7 +238,9 @@
  <label><!--i18n:ui.font--><input id="vector-font" list="plot-fonts" value="Microsoft YaHei"><datalist id="plot-fonts"><option>Microsoft YaHei</option><option>Arial</option><option>Segoe UI</option><option>Times New Roman</option><option>Georgia</option></datalist></label>
  <label><!--i18n:ui.fontSize--><input id="vector-size" type="number" min="7" max="28" value="11"></label><label><!--i18n:ui.lineWidth--><input id="vector-width" type="number" min="0.3" max="4" step="0.1" value="1"></label>
  <label id="png-options" hidden><!--i18n:ui.pngResolution--><select id="png-scale"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select><small id="png-pixels" aria-live="polite"></small></label>
- <label class="vector-legend"><input id="vector-legend" type="checkbox"><!--i18n:ui.includeLegend--></label></div>
+ <label class="vector-legend"><input id="vector-legend" type="checkbox"><!--i18n:ui.includeLegend--></label>
+ <label id="vector-preview-option" class="vector-legend" hidden><input id="vector-preview" type="checkbox"><!--i18n:ui.sampledDensity--></label></div>
+ <p id="vector-status" role="status" hidden></p>
  <div class="dialog-actions"><button value="close" data-i18n="ui.cancel"></button><button id="save-vector" type="button" class="accent" data-i18n="ui.save"></button></div></form></dialog>
 
 
@@ -352,7 +353,7 @@
     </div>
     <p id="batch-live-count" role="status"></p>
     <section id="batch-monitor" class="batch-monitor" hidden>
-     <div class="utility-bar"><b data-i18n="ui.liveResources"></b><span id="batch-monitor-time" class="utility-help"></span></div>
+     <div class="utility-bar"><b data-i18n="ui.liveResources"></b><span id="batch-monitor-time" class="utility-help"></span><button id="batch-monitor-export" type="button" class="compare-control" data-i18n="ui.exportFigure" disabled></button></div>
      <div class="batch-metrics"><div><small data-i18n="ui.systemCpu"></small><b id="batch-host-cpu">—</b></div><div><small data-i18n="ui.selectedCpus"></small><b id="batch-pool-cpu">—</b></div><div><small data-i18n="ui.systemMemory"></small><b id="batch-host-memory">—</b></div><div><small data-i18n="ui.allocatedCores"></small><b id="batch-active-cores">—</b></div></div>
      <canvas id="batch-monitor-chart" width="800" height="62" data-i18n-aria-label="ui.recentSystemCpuAndMemoryUsage"></canvas>
      <p class="utility-help" id="batch-monitor-note" data-i18n="ui.samplesIncludeOtherProcessesOnTheExecution"></p>
@@ -516,6 +517,7 @@
 <script defer src="i18n/en.js"></script>
 <script defer src="locale.js"></script>
 <script defer src="vector-surface.js"></script>
+<script defer src="vector-pdf.js"></script>
 <script defer src="motion.js"></script>
 <script defer src="track-bounds.js"></script>
 <script defer src="identity-geometry.js"></script>

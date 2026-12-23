@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "ဆာဗာ FASTA ကိုရွေးချယ်ပါ...",
     "ui.chromosome": "ခရိုမိုဆုန်း",
     "ui.chromosomeDotPlot": "ခရမ်းရောင်",
-    "ui.chromosomeLinks": "ဘယ်ဘက်",
+    "ui.sampledDensity": "နမူနာ သိပ်သည်းဆ အကြိုကြည့်ရန်",
     "ui.chromosomeName": "မျိုးရိုးဗီဇအမည်",
     "ui.chromosomePairs": "မျိုးရိုးဗီဇစုံ",
     "ui.clear": "ရှင်းရန်",

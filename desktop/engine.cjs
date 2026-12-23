@@ -91,7 +91,7 @@ async function validate(spec, selected) {
     spec.outputFormat !== 'general'
   )
     throw new Error('MAF and PAF export require the bundled LIA 1.0.0 kernel.')
-  if (!modes.includes(spec.projection)) throw new Error('无效的归一化方式')
+  if (!modes.includes(spec.projection)) throw new Error('无效的构链模式')
   const { cores } = await topology()
   const group = new Map(
     cores.flatMap((core) => core.threads.map((thread) => [thread.id, core.group]))
@@ -334,7 +334,7 @@ async function runJob(job, controller, update = () => {}) {
         controller.signal.throwIfAborted()
         for (const file of ['projection.json', 'primary-edges.tsv', 'primary.maf'])
           if (!(await fs.stat(path.join(stage, file))).isFile())
-            throw new Error('归一化模块未生成完整结果。')
+            throw new Error('构链模块未生成完整结果。')
         await fs.rename(stage, job.output)
       } finally {
         await fs.rm(stage, { recursive: true, force: true })

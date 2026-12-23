@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "Wybierz serwer FASTA...",
     "ui.chromosome": "Chromosom",
     "ui.chromosomeDotPlot": "Wykres chromosomów",
-    "ui.chromosomeLinks": "Chrom. Źródło",
+    "ui.sampledDensity": "Podgląd próbkowanej gęstości",
     "ui.chromosomeName": "Nazwa chromosomu",
     "ui.chromosomePairs": "Chromosomowe pary",
     "ui.clear": "jasne",

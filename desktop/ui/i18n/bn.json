@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "সার্ভার নির্বাচন করুন FASTA…",
     "ui.chromosome": "ক্রোমোজোম",
     "ui.chromosomeDotPlot": "ক্রোম. প্লট",
-    "ui.chromosomeLinks": "বাম ক্রোম",
+    "ui.sampledDensity": "নমুনা ঘনত্বের পূর্বরূপ",
     "ui.chromosomeName": "ক্রোমোজোম",
     "ui.chromosomePairs": "ক্রোমোজোম জুটি",
     "ui.clear": "পরিষ্কার করো",

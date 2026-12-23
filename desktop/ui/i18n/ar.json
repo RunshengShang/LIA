@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "خيار الخادم FASTA...",
     "ui.chromosome": "الكروموسوم",
     "ui.chromosomeDotPlot": "مخطط الصبغي",
-    "ui.chromosomeLinks": "روابط الصبغيات",
+    "ui.sampledDensity": "معاينة الكثافة بالعيّنة",
     "ui.chromosomeName": "اسم الكروموسوم",
     "ui.chromosomePairs": "كروموسوم زوج",
     "ui.clear": "مسح",

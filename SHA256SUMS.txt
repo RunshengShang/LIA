@@ -1,0 +1,7 @@
+f548fb46a77adcd883f31f2fafbb2116c5b04fc3807b4dfab867091873a6f1e9  LIA-1.0.0-Desktop-Windows-x64-Setup.exe
+0ed826a22a4d92e0cf87ed45ffcdcd2bf05846fa9ae2f98a30fee6f15fee5c1a  LIA-1.0.0-Linux-amd64.deb
+a2be12112d3cd8ea67b18ae45433d8da0f2683986067e21f4821ce664b5a20ef  LIA-1.0.0-macOS-arm64.dmg
+8317a6708c372b84fa1eaccade2b54ab75ac913b6fb477d0e086482f35f627f1  LIA-1.0.0-macOS-x64.dmg
+310d2d7f8af784f69bec7c73e7204fcf381c5df9d5caee02f1ef72b592ad21be  cli/LIA-1.0.0-cli-linux-x64.tar.gz
+333aee55098a8920816b6f72a7b28003552cc1225f69624ee602aa5d38061477  cli/LIA-1.0.0-cli-win-x64.zip
+72d6f416ac9a9eab5fd02554962b4a3a879ed749f96059544ebcdbbda344da3d  cli/LIA.com

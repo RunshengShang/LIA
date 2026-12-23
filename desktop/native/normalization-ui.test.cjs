@@ -7,6 +7,36 @@ const vm = require('node:vm')
 const ui = path.resolve(__dirname, '../ui')
 const script = fs.readFileSync(path.join(ui, 'app.js'), 'utf8')
 const markup = fs.readFileSync(path.join(ui, 'index.html'), 'utf8')
+test('Chaining labels agree across the desktop and base dictionaries without changing stored operations', () => {
+  const locale = require('../ui/locale.js')
+  assert.match(markup, /data-operation="normalize" data-i18n="ui.normalize"/)
+  assert.match(script, /job.operation === 'normalize'/)
+  for (const [code, name, action, result] of [
+    ['en', 'Chaining', 'Chain alignments', 'Chained alignments'],
+    ['zh-CN', '构建比对链', '构建比对链', '比对链结果'],
+  ]) {
+    locale.setLanguage(code)
+    const base = require('../ui/i18n/base-JSON/' + code + '.json').messages
+    const pack = require('../ui/i18n/' + code + '.js')
+    for (const [key, value] of Object.entries(pack)) {
+      if (/normaliz|downstreamProfile|sequenceAlignment|ucscNoChains/i.test(key)) {
+        assert.equal(value, base[key], key)
+        assert.doesNotMatch(value, /归一化|\bnormaliz(?:e|ed|ation)\b/i, key)
+      }
+    }
+    assert.equal(locale.translate('ui.normalize'), name)
+    assert.equal(locale.translate('tasks.normalizeThisResult'), action)
+    assert.equal(locale.translate('comparison.normalized'), result + ' · ')
+    assert.equal(locale.translateMessage('无效的归一化方式'), locale.translate('engineErrors.invalidNormalizationMode'))
+    assert.equal(locale.translateMessage('这次任务尚无归一化结果'), locale.translate('desktop.thisRunHasNoNormalizedResultYet'))
+    assert.equal(locale.translateMessage('归一化模块未生成完整结果。'), locale.translateMessage('构链模块未生成完整结果。'))
+    assert.match(locale.translateMessage('构链模块未生成完整结果。'), code === 'en' ? /chaining module/ : /构链模块/)
+    assert.equal(locale.translateMessage('归一化-raw.normalized.maf'), '归一化-raw.normalized.maf')
+    assert.match(locale.translate('tasks.normalize', 'normalize.fa'), /normalize\.fa$/)
+  }
+  locale.setLanguage('en')
+})
+
 function api(capabilities, session) {
   const window = {}
   const selectionCode = script.slice(

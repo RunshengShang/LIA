@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "Pumili ng server FASTA…",
     "ui.chromosome": "Chromosome",
     "ui.chromosomeDotPlot": "Dot plot ng kromosoma",
-    "ui.chromosomeLinks": "Ang Chrom.",
+    "ui.sampledDensity": "Preview ng densidad ng sampol",
     "ui.chromosomeName": "Pangalan ng kromosoma",
     "ui.chromosomePairs": "Mga pares ng kromosoma",
     "ui.clear": "Burahin",

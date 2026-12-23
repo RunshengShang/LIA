@@ -600,7 +600,7 @@
   "ui.chooseServerFasta": "サーバーの FASTA を選択…",
   "ui.chromosome": "染色体",
   "ui.chromosomeDotPlot": "染色体プロット",
-  "ui.chromosomeLinks": "染色体の対応線",
+  "ui.sampledDensity": "サンプリングした密度プレビューを使用",
   "ui.chromosomeName": "染色体名",
   "ui.chromosomePairs": "染色体ペア",
   "ui.clear": "消去",

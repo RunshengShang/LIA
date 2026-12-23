@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "Выберите сервер FASTA...",
     "ui.chromosome": "Хромосом",
     "ui.chromosomeDotPlot": "Хромовый. plot",
-    "ui.chromosomeLinks": "Хромы - линзы",
+    "ui.sampledDensity": "Предпросмотр плотности по выборке",
     "ui.chromosomeName": "Хромосомы названия",
     "ui.chromosomePairs": "Хромосомы пары",
     "ui.clear": "Ясно",

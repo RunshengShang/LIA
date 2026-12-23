@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "Виберіть сервер FASTA",
     "ui.chromosome": "Хромосома",
     "ui.chromosomeDotPlot": "Хромовий plot",
-    "ui.chromosomeLinks": "Хромовий ліній",
+    "ui.sampledDensity": "Перегляд щільності за вибіркою",
     "ui.chromosomeName": "Хромосомічний назва",
     "ui.chromosomePairs": "Хромосомічні паре",
     "ui.clear": "Яскраві",

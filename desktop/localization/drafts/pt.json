@@ -600,7 +600,7 @@
   "ui.chooseServerFasta": "Selecionar FASTA do servidor…",
   "ui.chromosome": "Cromossomo",
   "ui.chromosomeDotPlot": "Pontos por cromossomo",
-  "ui.chromosomeLinks": "Conexões por cromossomo",
+  "ui.sampledDensity": "Prévia da densidade por amostragem",
   "ui.chromosomeName": "Nome do cromossomo",
   "ui.chromosomePairs": "Pares de cromossomos",
   "ui.clear": "Limpar",

@@ -4,7 +4,7 @@ window.VectorSurface = (() => {
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]
     )
-  const number = (n) => (Number.isFinite(n) ? Number(n.toFixed(3)) : 0)
+  const number = (n) => (Number.isFinite(n) ? Number(n.toFixed(5)) : 0)
   function paint(value) {
     const rgba = /^rgba\((.+),([.0-9]+)\)$/.exec(value)
     return rgba ? ['rgb(' + rgba[1] + ')', rgba[2]] : [value, 1]
@@ -14,6 +14,7 @@ window.VectorSurface = (() => {
       this.width = width
       this.height = height
       this.style = style
+      this.metrics = document.createElement('canvas').getContext('2d')
       this.isVector = true
       this.items = []
       this.defs = []
@@ -201,17 +202,26 @@ window.VectorSurface = (() => {
           '/>'
       )
     }
-    fillText(text, x, y, maxWidth) {
+    get fontSize() {
       const originalSize = Number(/\b(\d+(?:\.\d+)?)px/.exec(this.state.font)?.[1] || 11)
-      const size = Number(((this.style.size * originalSize) / 11).toFixed(2))
+      return Number(((this.style.size * originalSize) / 11).toFixed(2))
+    }
+    measureText(text) {
+      // Measure glyph advances only. Both SVG and PDF retain live text.
+      this.metrics.font = this.fontSize + 'px "' + this.style.font.replace(/["\\]/g, '') + '", sans-serif'
+      return this.metrics.measureText(String(text))
+    }
+    fillText(text, x, y, maxWidth) {
+      const size = this.fontSize
       const anchor =
         { left: 'start', right: 'end', center: 'middle' }[this.state.textAlign] || 'start'
-      const length =
-        Number.isFinite(maxWidth) && String(text).length * size * 0.62 > maxWidth
-          ? ' textLength="' + number(maxWidth) + '" lengthAdjust="spacingAndGlyphs"'
-          : ''
+      const measured = this.measureText(text).width
+      const advance = Number.isFinite(maxWidth) ? Math.min(measured, maxWidth) : measured
+      const length = advance > 0
+        ? ' textLength="' + number(advance) + '" lengthAdjust="spacingAndGlyphs"'
+        : ''
       this.push(
-        '<text x="' +
+          '<text xml:space="preserve" x="' +
           number(x) +
           '" y="' +
           number(y) +

@@ -614,7 +614,7 @@
     "ui.chooseServerFasta": "Kies een server voor FASTA...",
     "ui.chromosome": "Chromosomen",
     "ui.chromosomeDotPlot": "Chromosoomplot",
-    "ui.chromosomeLinks": "Chromosoomkoppelingen",
+    "ui.sampledDensity": "Dichtheidsvoorbeeld met steekproef",
     "ui.chromosomeName": "Chromosom naam",
     "ui.chromosomePairs": "Chromosompaar",
     "ui.clear": "duidelijk",

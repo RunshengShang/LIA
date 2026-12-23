@@ -180,7 +180,7 @@
 
 /* 7. Unified sliding pill indicator for all segmented controls */
 .browser-space-switch, .compare-tabs, .utility-switch { position: relative; isolation: isolate; }
-:is(.browser-space-switch, .compare-tabs, .utility-switch).has-tab-indicator button[aria-pressed=true] {
+:is(.browser-space-switch, .compare-tabs, .utility-switch).has-tab-indicator button:is([aria-pressed=true],[aria-selected=true]) {
   background: transparent; box-shadow: none;
 }
 .seg-indicator {

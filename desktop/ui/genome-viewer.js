@@ -1,4 +1,4 @@
-window.createLiaGenomeViewer = ({ message, show, openFastaTool, convertGff }) => {
+window.createLiaGenomeViewer = ({ message, show, openFastaTool, convertGff, beginExport }) => {
   const { translate, translateMessage, setText, labelNode } = window.liaLocale
   const { readBedViewport } = window.liaTrackBounds
   const controls = new Map()
@@ -237,6 +237,7 @@ window.createLiaGenomeViewer = ({ message, show, openFastaTool, convertGff }) =>
       )
       $('genome-empty').hidden = true
       $('genome-data').hidden = false
+      $('genome-export').hidden = false
       assign(
         'genome-file-label',
         translate('comparison.sequences', data.file.name, number(data.records.length))
@@ -346,6 +347,7 @@ window.createLiaGenomeViewer = ({ message, show, openFastaTool, convertGff }) =>
         pending?.resolve()
         pending = null
         $('genome-data').hidden = true
+        $('genome-export').hidden = true
         $('genome-empty').hidden = false
       }
       assign('genome-status', translateMessage(error.message))
@@ -605,7 +607,11 @@ window.createLiaGenomeViewer = ({ message, show, openFastaTool, convertGff }) =>
     if (canvas.width !== pixelsWide) canvas.width = pixelsWide
     if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.fillStyle = '#fffdfa'
+    hits = []
+    paint(ctx, w, h)
+  }
+  function paint(ctx, w, h) {
+    ctx.fillStyle = ctx.isVector ? '#fff' : '#fffdfa'
     ctx.fillRect(0, 0, w, h)
     ctx.font = '12px sans-serif'
     ctx.fillStyle = '#56483b'
@@ -613,7 +619,6 @@ window.createLiaGenomeViewer = ({ message, show, openFastaTool, convertGff }) =>
       right = w - 17
     const scale = (right - left) / (end - start)
     const X = (pos) => Math.max(left, Math.min(right, left + (pos - start) * scale))
-    hits = []
     const steps = Math.min(4, end - start - 1)
     for (let i = 0; i <= steps; i++) {
       const base = start + (steps ? Math.round(((end - start - 1) * i) / steps) : 0)
@@ -632,7 +637,7 @@ window.createLiaGenomeViewer = ({ message, show, openFastaTool, convertGff }) =>
     let y = 37
     layers.forEach((layer) => {
       y += layer.name ? 28 : 16
-      ctx.fillStyle = '#fbf4ea'
+      ctx.fillStyle = ctx.isVector ? '#f6f6f6' : '#fbf4ea'
       ctx.fillRect(left, y - (layer.name ? 8 : 4), right - left, layer.name ? 20 : 15)
       ctx.fillStyle = '#4d4034'
       ctx.fillText(layerName(layer), 7, y + 5, left - 12)
@@ -671,7 +676,7 @@ window.createLiaGenomeViewer = ({ message, show, openFastaTool, convertGff }) =>
           }
           if (
             (selected?.row.id === row.id && selected?.layer.id === layer.id) ||
-            (hovered?.row === row && hovered.layer === layer)
+            (!ctx.isVector && hovered?.row === row && hovered.layer === layer)
           ) {
             ctx.strokeStyle = '#392c23'
             ctx.strokeRect(x - 0.5, y - 0.5, width + 1, 9)
@@ -680,10 +685,42 @@ window.createLiaGenomeViewer = ({ message, show, openFastaTool, convertGff }) =>
             ctx.fillStyle = '#4d4034'
             ctx.fillText(row.info?.gene || row.target, x, y - 3, width)
           }
-          hits.push({ x, y, width, row, layer })
+          if (!ctx.isVector) hits.push({ x, y, width, row, layer })
         }
     })
   }
+  const legendItems = () => Array.from($('genome-track-legend').children)
+  function frame(legend) {
+    const width = Math.ceil(layoutWidth)
+    const columns = Math.max(1, Math.floor(width / 155))
+    const lines = legend ? Math.ceil(legendItems().length / columns) : 0
+    return { width, height: layoutHeight + 32 + lines * 24, columns }
+  }
+  function figure(style) {
+    if (!sequence || reading || loading || pending || layoutWidth < 80)
+      throw new Error(translate('assembly.readingRegionTracks'))
+    const { width, height, columns } = frame(style.legend)
+    const surface = new window.VectorSurface(width, height, style)
+    surface.fillStyle = '#fff'
+    surface.fillRect(0, 0, width, height)
+    surface.fillStyle = '#292725'
+    surface.fillText(sequence.name + '  ' + number(start + 1) + '–' + number(end) + ' bp', 8, 22, width - 16)
+    surface.save()
+    surface.translate(0, 32)
+    paint(surface, width, layoutHeight)
+    surface.restore()
+    if (style.legend) legendItems().forEach((item, i) => {
+      const x = 8 + (i % columns) * 155
+      const y = layoutHeight + 47 + Math.floor(i / columns) * 24
+      surface.fillStyle = trackColor(item.dataset.kind)
+      surface.fillRect(x, y - 7, 12, 7)
+      surface.fillStyle = '#292725'
+      const label = item.querySelector('.i18n-text') || item
+      surface.fillText(label.textContent, x + 17, y, 129)
+    })
+    return { svg: surface.svg(), width, height }
+  }
+  $('genome-export').onclick = () => beginExport({ kind: 'assembly', frame, figure })
   async function attach(file) {
     if (!stats) throw new Error(translate('assembly.openAnAssemblyFirst'))
     const prior = stats

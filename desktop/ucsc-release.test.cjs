@@ -21,7 +21,7 @@ test('a package without the official payload does not expose UCSC as runnable', 
   await assert.rejects(registry.select(null, spec, null), /No tested|requires the tested/)
   await assert.rejects(
     registry.select(null, { ...spec, destination: 'server' }, null),
-    /local normalization only/
+    /only run chaining jobs locally/
   )
 })
 test('third-party package cannot be accepted with missing digest pins or invalid method', async () => {
