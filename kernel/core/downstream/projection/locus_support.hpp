@@ -3,6 +3,7 @@
 
 #include "input.hpp"
 #include "stream_input.hpp"
+#include "../../search/engine/thread_object.hpp"
 #ifdef LIA_NATIVE_PAIR_THREADS
 #include "native_parallel.hpp"
 #endif
@@ -495,8 +496,8 @@ class Catalog {
             return classify(pair, block, {});
         // Calls made outside a native parse callback retain at most one raw
         // mapping per thread. Pass the existing mapping in projection hot paths.
-        thread_local projection::fs::path path;
-        thread_local std::unique_ptr<projection::Mapping> mapping;
+        LIA_THREAD_OBJECT(path, projection::fs::path{});
+        LIA_THREAD_OBJECT(mapping, std::unique_ptr<projection::Mapping>{});
         if (!mapping || path != pair.path) {
             auto opened = std::make_unique<projection::Mapping>(pair.path);
             path = pair.path;

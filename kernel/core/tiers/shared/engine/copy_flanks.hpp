@@ -1,5 +1,6 @@
 #include <engine/run_sort.hpp>
 #pragma once
+#include <engine/thread_object.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -227,7 +228,7 @@ int search(Paths& paths, std::string_view q, std::string_view t, int x0, int x1,
     struct Slot {
         int at = -1, other = -1;
     };
-    static thread_local std::vector<Slot> table(65536);
+    static LIA_THREAD_OBJECT(table, std::vector<Slot>(65536));
     std::vector<unsigned> touched;
     words(a, 2, [&](int x, unsigned w) {
         auto& s = table[w];

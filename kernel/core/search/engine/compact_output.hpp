@@ -1,4 +1,5 @@
 #pragma once
+#include <engine/thread_object.hpp>
 #include <zstd.h>
 #include <zlib.h>
 #include <lzma.h>
@@ -107,9 +108,10 @@ class Encoder : public std::streambuf {
     }
 };
 inline thread_local Encoder* active = nullptr;
-inline thread_local std::filesystem::path pair_name;
-inline thread_local std::filesystem::path general_path;
-inline thread_local std::string query_name, target_name;
+inline LIA_THREAD_OBJECT(pair_name, std::filesystem::path{});
+inline LIA_THREAD_OBJECT(general_path, std::filesystem::path{});
+inline LIA_THREAD_OBJECT(query_name, std::string{});
+inline LIA_THREAD_OBJECT(target_name, std::string{});
 #include <engine/general_output.hpp>
 inline std::string suffix() {
     return general_suffix();

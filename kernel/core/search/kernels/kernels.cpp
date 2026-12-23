@@ -1,4 +1,5 @@
 // C++17 alignment kernels (compiled without fast-math).
+#include <engine/thread_object.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -14,7 +15,7 @@
 
 using i64 = int64_t;
 using u64 = uint64_t;
-static thread_local std::string error_message;
+static LIA_THREAD_OBJECT(error_message, std::string{});
 #define CATCH_RETURN(v)                                                                            \
     catch (const std::exception& e) {                                                              \
         error_message = e.what();                                                                  \

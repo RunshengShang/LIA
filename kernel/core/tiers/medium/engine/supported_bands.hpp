@@ -40,8 +40,8 @@ inline void search_band_gap(int left, int right, int diagonal, bool reverse, con
         return;
     auto a = std::string_view(q).substr(qa, qb - qa),
          b = std::string_view(oriented).substr(ta, tb - ta);
-    static thread_local std::vector<int> head(262144);
-    static thread_local std::vector<unsigned char> freq(262144);
+    static LIA_THREAD_OBJECT(head, std::vector<int>(262144));
+    static LIA_THREAD_OBJECT(freq, std::vector<unsigned char>(262144));
     std::vector<unsigned> touched;
     std::vector<int> next(right - left + 32, -1);
     std::vector<unsigned char> needed(right - left + 32);

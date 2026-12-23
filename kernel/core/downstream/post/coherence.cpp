@@ -11,6 +11,7 @@
 #endif
 
 #include "endpoints.hpp"
+#include "../../search/engine/thread_object.hpp"
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -159,7 +160,7 @@ bool near_seed(const std::set<Tile>& seeds, int q, int partner, int strand, int 
 void write_edge(std::ostream& out, const string& query, const string& target, const Block& block,
                 int node, const char* relation) {
     // One write per row avoids repeated formatted I/O on millions of blocks.
-    thread_local string line;
+    LIA_THREAD_OBJECT(line, string{});
     line.assign(query);
     auto field = [&](int value) {
         char buf[16];

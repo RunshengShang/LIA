@@ -10,7 +10,7 @@ inline competitive::Alignment cached_corridor_piece(std::string_view q,std::stri
         uint16_t m=0,n=0;
         competitive::Alignment answer;
     };
-    static thread_local std::array<Slot,1024> slots;
+    static LIA_THREAD_OBJECT(slots, std::array<Slot,1024>{});
     auto sample=[](std::string_view s){
         uint64_t a,b;
         std::memcpy(&a,s.data(),8);std::memcpy(&b,s.data()+s.size()-8,8);

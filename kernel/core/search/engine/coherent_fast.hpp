@@ -1,4 +1,5 @@
 #pragma once
+#include <engine/thread_object.hpp>
 #include <engine/coherent_exact.hpp>
 #include <chrono>
 #include <optional>
@@ -6,7 +7,7 @@
 
 namespace standalone {
 namespace coherent_fast_detail {
-inline thread_local std::map<std::string, double> profile;
+inline LIA_THREAD_OBJECT(profile, std::map<std::string, double>{});
 inline double stamp() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
         .count();

@@ -33,7 +33,7 @@ inline void corridor_rescue(const Rectangle& rect, const std::string& q, const s
         int head = -1;
         unsigned char count = 0;
     };
-    static thread_local std::vector<Slot> slots(65536);
+    static LIA_THREAD_OBJECT(slots, std::vector<Slot>(65536));
     std::vector<unsigned> touched;
     std::vector<int> next(a.size() / 2 + 1, -1);
     scan(seed.q, 13, 2, [&](int x, uint32_t k) {

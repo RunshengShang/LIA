@@ -11,7 +11,7 @@ inline std::vector<Vote> window_votes(const std::vector<Orf>& orfs, SeedWindow s
     struct Occ {
         int orf, i, next;
     };
-    static thread_local std::vector<Slot> table(26 * 26 * 26 * 26);
+    static LIA_THREAD_OBJECT(table, std::vector<Slot>(26 * 26 * 26 * 26));
     std::vector<int> touched;
     std::vector<Occ> occurrences;
     std::vector<std::pair<int, int>> targets;
